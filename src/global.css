@@ -1,0 +1,9 @@
+:root {
+  --font-display: 'AnekCondensed-ExtraBold', 'Arial Narrow', sans-serif;
+  --font-sans: 'Anek-Medium', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'CourierPrime-Regular', ui-monospace, Menlo, Consolas, monospace;
+}
+
+input:focus {
+  outline: none;
+}
