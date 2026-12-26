@@ -9,7 +9,7 @@ import { Copy } from '@/constants/copy';
 import { MinTouchTarget, Spacing } from '@/constants/theme';
 import { useApp } from '@/context/app-context';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDisplayDate, formatInr, formatMinutes } from '@/lib/format';
+import { formatClock, formatDisplayDate, formatInr, formatStuck } from '@/lib/format';
 import { rideTitle } from '@/lib/stops';
 
 type EntryProps = {
@@ -80,9 +80,9 @@ export default function HistoryScreen() {
             <Entry
               key={ride.id}
               title={rideTitle(ride)}
-              detail={`${formatDisplayDate(ride.endedAt)}, ${formatMinutes(ride.stuckSeconds)} min stuck`}
+              detail={`${formatDisplayDate(ride.startedAt)}, ${formatClock(ride.startedAt)}, ${formatStuck(ride.stuckSeconds)} stuck`}
               amount={ride.rupeesLost}
-              deleteLabel={`Delete the ride from ${formatDisplayDate(ride.endedAt)}`}
+              deleteLabel={`Delete the ride from ${formatDisplayDate(ride.startedAt)}, ${formatClock(ride.startedAt)}`}
               onOpen={() => router.push(`/ride/${ride.id}`)}
               onDelete={() => confirmDelete(() => void deleteRide(ride.id))}
             />

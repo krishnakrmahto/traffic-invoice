@@ -8,6 +8,7 @@ import { useColorScheme } from 'react-native';
 
 import { AppProvider, useApp } from '@/context/app-context';
 import { Colors, Fonts } from '@/constants/theme';
+import { useRideBubble } from '@/hooks/use-ride-bubble';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,6 +39,7 @@ const DarkNav = {
 function RootNavigator() {
   const colorScheme = useColorScheme();
   const { ready } = useApp();
+  useRideBubble();
   const [fontsLoaded, fontError] = useFonts({
     'Anek-Medium': require('../../assets/fonts/Anek-Medium.ttf'),
     'Anek-Bold': require('../../assets/fonts/Anek-Bold.ttf'),

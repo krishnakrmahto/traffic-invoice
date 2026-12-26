@@ -9,14 +9,36 @@ import { useApp } from '@/context/app-context';
 import { useActiveRide } from '@/hooks/use-active-ride';
 import { profileRideCost } from '@/lib/calculations';
 import { formatInr } from '@/lib/format';
+import { isGpsLost } from '@/lib/ride-session';
 
-/** Docked above the tabs. Starting the meter is one thumb tap from anywhere, and a running ride stays visible. */
-export function MeterBar() {
+type MeterBarProps = {
+  /** Offers to start a ride when none is running. */
+  offerStart: boolean;
+};
+
+/** Docked above the tabs. A running ride is visible from every tab. */
+export function MeterBar({ offerStart }: MeterBarProps) {
   const { profile } = useApp();
   const session = useActiveRide();
   const tracking = session?.backgroundTracking ?? false;
-  const stuck = tracking && Boolean(session?.stuck);
-  const detail = !tracking ? Copy.resumeRide : stuck ? Copy.stuck : Copy.moving;
+  const lost = session != null && isGpsLost(session);
+  const waiting = session != null && !session.lastSample;
+  const stuck = tracking && !lost && Boolean(session?.stuck);
+  const detail = session?.pausedAt
+    ? Copy.pausedRide
+    : !tracking
+      ? Copy.resumeRide
+      : waiting
+        ? Copy.waitingWord
+        : lost
+          ? `${Copy.lostWord}. ${Copy.lostDetail}`
+          : stuck
+            ? Copy.stuck
+            : Copy.moving;
+
+  if (!session && !offerStart) {
+    return null;
+  }
 
   return (
     <Pressable
@@ -42,7 +64,7 @@ export function MeterBar() {
         ) : (
           <>
             <ThemedText type="subtitle" style={[styles.text, styles.ink]}>
-              {Copy.stuckNow}
+              {Copy.settingOff}
             </ThemedText>
             <View style={styles.start}>
               <ThemedText type="bold" style={styles.startText}>

@@ -2,17 +2,20 @@ export type Vehicle = 'two_wheeler' | 'car' | 'auto_cab';
 
 export type CostBasis = 'petrol' | 'salary' | 'both';
 
+/** Which time the floating bubble shows next to the amount. */
+export type BubbleTime = 'stuck' | 'ride' | 'none';
+
 export type Profile = {
   name?: string;
   annualCtc: number;
   vehicle: Vehicle;
-  mileageKmPerLitre: number;
   fuelPrice: number;
   workingHoursPerDay: number;
   workingDaysPerYear: number;
   costBasis: CostBasis;
-  /** Turns the average ride into a yearly pace. */
-  ridesPerWeek: number;
+  /** Whether the floating bubble shows during a ride, once Android allows it. */
+  bubbleOn: boolean;
+  bubbleTime: BubbleTime;
 };
 
 /** One place a ride was stuck. */
@@ -30,10 +33,16 @@ export type Ride = {
   id: string;
   startedAt: string;
   endedAt: string;
+  /** Time the user paused on purpose. Missing when they never did. */
+  pausedSeconds?: number;
   stuckSeconds: number;
   distanceKm: number;
   rupeesLost: number;
   fuelLitres: number;
+  /** The part of rupeesLost that is petrol. Missing on rides from before it was recorded. */
+  fuelRupees?: number;
+  /** GPS never got going, so there was nothing to measure. Not the same as a clear road. */
+  noGps?: boolean;
   /** Every place it was stuck, longest first. Older rides only have the longest one, in the fields below. */
   stops?: Stop[];
   /** The longest stop. */
@@ -66,11 +75,10 @@ export type JunctionSeed = {
   kannada: string;
   lat: number;
   lng: number;
-  baselineMinutes: number;
 };
 
 export type JunctionRank = {
   name: string;
   stuckMinutes: number;
-  recordedMinutes: number;
+  rides: number;
 };

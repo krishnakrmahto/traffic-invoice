@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic Bill: what do Bengaluru's roads owe you?</title>
+<meta name="description" content="Work out what a year of Bengaluru traffic costs you. Then join the waitlist for the app.">
+<meta property="og:title" content="What do Bengaluru's roads owe you?">
+<meta property="og:description" content="Work out your traffic bill in ten seconds. Pay up. Or fix the roads.">
+<meta name="theme-color" content="#141716">
+<link rel="icon" href="favicon.png">
+<style>
+@font-face { font-family: Anek; src: url(Anek-Medium.ttf); font-display: swap; }
+@font-face { font-family: AnekX; src: url(AnekCondensed-ExtraBold.ttf); font-display: swap; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #141716; color: #FAFBF7; font: 17px/1.45 Anek, system-ui, sans-serif; }
+main { max-width: 480px; margin: 0 auto; padding: 0 20px 40px; }
+h1, .amount, .sign b, .stamp, button, .cta { font-family: AnekX, Impact, sans-serif; }
+.sign { width: fit-content; min-width: 190px; margin: 0 auto 24px; position: relative; padding-top: 18px; text-align: center; }
+.sign::before, .sign::after { content: ""; position: absolute; top: 0; width: 5px; height: 18px; background: #4A524E; }
+.sign::before { left: 30px; } .sign::after { right: 30px; }
+.sign div { background: #0B6B40; border-radius: 9px; padding: 6px 20px; box-shadow: inset 0 0 0 3px #0B6B40, inset 0 0 0 5px #FAFBF7; }
+.sign span { display: block; font-size: 15px; }
+.sign b { display: block; font-size: 25px; line-height: 1.15; }
+h1 { font-size: 46px; line-height: 1; margin-bottom: 10px; }
+.muted { color: #A9B1AB; }
+form { display: grid; gap: 16px; margin: 24px 0; }
+label { display: grid; gap: 6px; }
+input, select { width: 100%; min-height: 52px; padding: 10px 14px; font: inherit; font-size: 19px; color: #F1F4EF; background: #1A1E1C; border: 1.5px solid #4A524E; border-radius: 14px; }
+button, .cta { display: block; width: 100%; min-height: 54px; padding: 13px 18px; font-size: 22px; line-height: 1.25; text-align: center; text-decoration: none; border: 0; border-radius: 14px; cursor: pointer; background: #FFC60A; color: #141716; }
+button.quiet { background: none; color: #FAFBF7; border: 1.5px solid #4A524E; }
+:focus-visible { outline: 3px solid #FF9A1F; outline-offset: 2px; }
+#bill { border-top: 1.5px solid #353C38; padding-top: 24px; }
+.head { display: flex; justify-content: space-between; align-items: center; }
+.head h2 { font: 32px/1 AnekX, Impact, sans-serif; }
+.stamp { color: #FF6A5E; border: 3px solid; border-radius: 7px; padding: 4px 12px; font-size: 28px; line-height: 1; letter-spacing: 2px; transform: rotate(-11deg); }
+.amount { color: #FFC60A; font-size: clamp(52px, 19vw, 92px); line-height: 1.1; overflow-wrap: anywhere; }
+.pay { color: #FFC60A; font: 26px/1.2 AnekX, Impact, sans-serif; margin: 12px 0 20px; }
+.actions { display: grid; gap: 12px; margin: 16px 0; }
+.jam { display: block; width: 100%; max-width: 480px; margin: 0 auto; }
+small { display: block; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="sign"><div><span lang="kn">ಇನ್ನೂ ಸಿಲ್ಕ್ ಬೋರ್ಡ್</span><b>Still Silk Board</b></div></div>
+  <h1>What do the roads owe you?</h1>
+  <p class="muted">Bengaluru traffic eats your salary one red light at a time. Bill it.</p>
+
+  <form id="form">
+    <label>Yearly salary, in lakhs
+      <input id="salary" type="number" inputmode="decimal" min="0.1" max="999" step="any" placeholder="12" required>
+    </label>
+    <label>Minutes stuck in traffic each day
+      <input id="minutes" type="number" inputmode="numeric" min="1" max="600" placeholder="60" required>
+    </label>
+    <label>Days you commute each week
+      <select id="days"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select>
+    </label>
+    <label>You are stuck in a
+      <select id="vehicle"><option value="0.6">Two-wheeler</option><option value="1">Car</option><option value="0.8">Auto or cab</option></select>
+    </label>
+    <button>Make my bill</button>
+    <small class="muted">A fake salary works too. Nothing you type here leaves your phone.</small>
+  </form>
+
+  <section id="bill" tabindex="-1" aria-live="polite" hidden>
+    <div class="head"><h2>The roads owe me</h2><div class="stamp">DUE</div></div>
+    <div class="amount" id="amount"></div>
+    <p id="hours"></p>
+    <p id="comparison"></p>
+    <p class="pay">Pay up. Or fix the roads.</p>
+    <p>This is a yearly guess. The Traffic Bill app runs a live meter on your ride and counts only the minutes you are stuck. It is still being tested.</p>
+    <div class="actions">
+      <a class="cta" target="_blank" rel="noopener" href="https://docs.google.com/forms/d/e/1FAIpQLSdzXQvsvBKOZ-nIksZmvqBk0AVsBqnpq-xgrBJysWFqAjJ9cQ/viewform">Tell me when the app is ready</a>
+      <button class="quiet" id="share" type="button">Share my bill</button>
+    </div>
+  </section>
+  <small class="muted">Satirical estimate. Not a real government bill. Assumes 250 working days of 8 hours, and petrol at ₹100 a litre.</small>
+</main>
+<img class="jam" src="jam-lit.webp" alt="">
+
+<script>
+const $ = (id) => document.getElementById(id);
+const inr = (n) => Math.round(n).toLocaleString('en-IN');
+let shareText = '';
+
+// Same formulas as src/lib/calculations.ts in the app.
+function comparison(total) {
+  if (total >= 15000) return `${(total / 15000).toFixed(1)} Goa trips`;
+  if (total >= 300) return `${(total / 300).toFixed(1)} movie tickets`;
+  return `${(total / 40).toFixed(1)} filter coffees`;
+}
+
+$('form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const hours = (Number($('minutes').value) / 60) * Number($('days').value) * 52;
+  const time = hours * ((Number($('salary').value) * 100000) / 2000);
+  const fuel = hours * Number($('vehicle').value) * 100;
+  const total = Math.round(time) + Math.round(fuel);
+  $('amount').textContent = `₹${inr(total)}`;
+  $('hours').textContent = `${inr(hours)} hours a year. That is ${(hours / 8).toFixed(1)} working days of your life.`;
+  $('comparison').textContent = `Or ${comparison(total)}.`;
+  // Hours stay out of this text: total and hours together would reveal the salary.
+  shareText = `Bengaluru's roads owe me ₹${inr(total)} a year. That is ${comparison(total)}. What do they owe you?`;
+  $('share').textContent = 'Share my bill';
+  $('bill').hidden = false;
+  $('bill').focus({ preventScroll: true });
+  $('bill').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+});
+
+$('share').addEventListener('click', async () => {
+  const url = location.origin + location.pathname;
+  try {
+    if (navigator.share) {
+      await navigator.share({ text: shareText, url });
+    } else {
+      await navigator.clipboard.writeText(`${shareText} ${url}`);
+      $('share').textContent = 'Copied. Paste it anywhere.';
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') $('share').textContent = 'Could not share. Take a screenshot instead.';
+  }
+});
+</script>
+</body>
+</html>

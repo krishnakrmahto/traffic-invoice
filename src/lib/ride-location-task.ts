@@ -1,7 +1,8 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
+import { syncRideBubble } from '@/lib/ride-bubble';
 import { applySamplesToActiveSession } from '@/lib/ride-session-store';
 import type { GpsSample } from '@/lib/types';
 
@@ -27,5 +28,8 @@ if (Platform.OS !== 'web') {
       return;
     }
     await applySamplesToActiveSession(locations.map(sampleFromLocation));
+    if (AppState.currentState !== 'active') {
+      await syncRideBubble();
+    }
   });
 }

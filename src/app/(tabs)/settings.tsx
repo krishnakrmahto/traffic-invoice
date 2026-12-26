@@ -1,20 +1,23 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
+import { BackgroundSettings } from '@/components/background-settings';
+import { BubbleSettings } from '@/components/bubble-settings';
 import { CostBasisPicker } from '@/components/cost-basis-picker';
+import { ExternalLink } from '@/components/external-link';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { VehiclePicker } from '@/components/vehicle-picker';
-import { Copy, VEHICLE_DEFAULTS } from '@/constants/copy';
+import { Copy } from '@/constants/copy';
 import { Spacing } from '@/constants/theme';
 import { useApp } from '@/context/app-context';
 import { useTheme } from '@/hooks/use-theme';
-import { normalizeCostBasis } from '@/lib/calculations';
+import { includesPetrol, includesSalary, normalizeCostBasis } from '@/lib/calculations';
 import { ctcInputFromRupees, parseNumber, rupeesFromCtcInput } from '@/lib/format';
-import type { CostBasis, Vehicle } from '@/lib/types';
+import type { BubbleTime, CostBasis, Vehicle } from '@/lib/types';
 
 export default function SettingsScreen() {
   const { profile } = useApp();
@@ -28,33 +31,34 @@ function SettingsForm({ saved, onSaved }: { saved: boolean; onSaved: () => void 
   const theme = useTheme();
   const [vehicle, setVehicle] = useState<Vehicle>(profile.vehicle);
   const [name, setName] = useState(profile.name ?? '');
-  const [ridesPerWeek, setRidesPerWeek] = useState(String(profile.ridesPerWeek));
   const [fuel, setFuel] = useState(String(profile.fuelPrice));
-  const [mileage, setMileage] = useState(String(profile.mileageKmPerLitre));
   const [days, setDays] = useState(String(profile.workingDaysPerYear));
   const [ctc, setCtc] = useState(ctcInputFromRupees(profile.annualCtc));
   const [costBasis, setCostBasis] = useState<CostBasis>(normalizeCostBasis(profile.costBasis));
+  const [bubbleOn, setBubbleOn] = useState(profile.bubbleOn);
+  const [bubbleTime, setBubbleTime] = useState<BubbleTime>(profile.bubbleTime);
 
   const next = {
     ...profile,
     name: name.trim() || undefined,
     vehicle,
-    ridesPerWeek: parseNumber(ridesPerWeek) || profile.ridesPerWeek,
     fuelPrice: parseNumber(fuel) || profile.fuelPrice,
-    mileageKmPerLitre: parseNumber(mileage) || profile.mileageKmPerLitre,
     workingDaysPerYear: parseNumber(days) || profile.workingDaysPerYear,
-    annualCtc: rupeesFromCtcInput(ctc) || profile.annualCtc,
+    // An emptied field removes the salary. Anything unreadable keeps the old one.
+    annualCtc: ctc.trim() ? rupeesFromCtcInput(ctc) || profile.annualCtc : 0,
     costBasis,
+    bubbleOn,
+    bubbleTime,
   };
   const changed =
     next.name !== profile.name ||
     next.vehicle !== profile.vehicle ||
-    next.ridesPerWeek !== profile.ridesPerWeek ||
     next.fuelPrice !== profile.fuelPrice ||
-    next.mileageKmPerLitre !== profile.mileageKmPerLitre ||
     next.workingDaysPerYear !== profile.workingDaysPerYear ||
     next.annualCtc !== profile.annualCtc ||
-    next.costBasis !== normalizeCostBasis(profile.costBasis);
+    next.costBasis !== normalizeCostBasis(profile.costBasis) ||
+    next.bubbleOn !== profile.bubbleOn ||
+    next.bubbleTime !== profile.bubbleTime;
 
   const save = async () => {
     await updateProfile(next);
@@ -84,66 +88,68 @@ function SettingsForm({ saved, onSaved }: { saved: boolean; onSaved: () => void 
           <ThemedText themeColor="textSecondary">Used for new rides. Recorded rides keep their price.</ThemedText>
         </View>
 
-        <CostBasisPicker value={costBasis} onChange={setCostBasis} />
-        <VehiclePicker
-          value={vehicle}
-          onChange={(value) => {
-            setVehicle(value);
-            setMileage(String(VEHICLE_DEFAULTS[value].mileage));
-          }}
-        />
-
-        <Field
-          label="Name on the bill"
-          value={name}
-          onChangeText={setName}
-          placeholder={Copy.defaultFrom}
-          autoCapitalize="words"
-        />
-
-        <View style={styles.fields}>
-          <Field inline label="Salary, CTC" unit="LPA" value={ctc} onChangeText={setCtc} keyboardType="decimal-pad" />
+        <View style={[styles.section, { borderColor: theme.rule }]}>
+          <ThemedText type="subtitle">My bill</ThemedText>
           <Field
-            inline
-            label="Fuel price"
-            unit="₹ / L"
-            value={fuel}
-            onChangeText={setFuel}
-            keyboardType="decimal-pad"
+            label="Name on the bill"
+            value={name}
+            onChangeText={setName}
+            placeholder={Copy.defaultFrom}
+            autoCapitalize="words"
           />
-          <Field
-            inline
-            label="Mileage"
-            unit="km / L"
-            value={mileage}
-            onChangeText={setMileage}
-            keyboardType="decimal-pad"
-          />
-          <Field
-            inline
-            label="Working days"
-            unit="a year"
-            value={days}
-            onChangeText={setDays}
-            keyboardType="number-pad"
-          />
-          <Field
-            inline
-            label="Rides"
-            unit="a week"
-            value={ridesPerWeek}
-            onChangeText={setRidesPerWeek}
-            keyboardType="number-pad"
-          />
-          <ThemedText type="small" themeColor="textSecondary">
-            Set the fuel price yourself. It is not today&apos;s pump price.
-          </ThemedText>
-          {saved && !changed ? (
-            <ThemedText type="smallBold" themeColor="signal" accessibilityLiveRegion="polite">
-              Saved on this phone.
-            </ThemedText>
+          <CostBasisPicker value={costBasis} onChange={setCostBasis} />
+          {includesSalary(costBasis) ? (
+            <>
+              <Field
+                inline
+                label="Salary, CTC"
+                unit="LPA"
+                value={ctc}
+                onChangeText={setCtc}
+                keyboardType="decimal-pad"
+                hint={next.annualCtc > 0 ? undefined : Copy.defaultCtcNote}
+              />
+              <Field
+                inline
+                label="Working days"
+                unit="a year"
+                value={days}
+                onChangeText={setDays}
+                keyboardType="number-pad"
+              />
+            </>
           ) : null}
         </View>
+
+        {includesPetrol(costBasis) ? (
+          <View style={[styles.section, { borderColor: theme.rule }]}>
+            <ThemedText type="subtitle">My ride</ThemedText>
+            <VehiclePicker value={vehicle} onChange={setVehicle} />
+            <Field
+              inline
+              label="Fuel price"
+              unit="₹ / L"
+              value={fuel}
+              onChangeText={setFuel}
+              keyboardType="decimal-pad"
+              hint="Set this yourself. It is not today's pump price."
+            />
+          </View>
+        ) : null}
+
+        {Platform.OS === 'web' ? null : (
+          <View style={[styles.section, { borderColor: theme.rule }]}>
+            <ThemedText type="subtitle">Live meter</ThemedText>
+            <BackgroundSettings />
+            <BubbleSettings on={bubbleOn} onToggle={setBubbleOn} value={bubbleTime} onChange={setBubbleTime} />
+          </View>
+        )}
+
+        {saved && !changed ? (
+          <ThemedText type="smallBold" themeColor="signal" accessibilityLiveRegion="polite">
+            Saved on this phone.
+          </ThemedText>
+        ) : null}
 
         <View style={[styles.section, { borderColor: theme.rule }]}>
           <ThemedText type="subtitle">Privacy</ThemedText>
@@ -157,6 +163,9 @@ function SettingsForm({ saved, onSaved }: { saved: boolean; onSaved: () => void 
             it does not send anything to any authority unless you share it yourself.
           </ThemedText>
           <ThemedText themeColor="textSecondary">{Copy.disclaimer}</ThemedText>
+          <ExternalLink href="https://www.openstreetmap.org/copyright">
+            <ThemedText style={styles.credit}>{Copy.mapCredit}</ThemedText>
+          </ExternalLink>
         </View>
 
         <Button label="Clear all data" variant="danger" onPress={clear} />
@@ -167,11 +176,11 @@ function SettingsForm({ saved, onSaved }: { saved: boolean; onSaved: () => void 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  fields: {
-    gap: Spacing.two + 4,
+  credit: {
+    textDecorationLine: 'underline',
   },
   section: {
-    gap: Spacing.two,
+    gap: Spacing.two + 4,
     borderTopWidth: 1.5,
     paddingTop: Spacing.three,
   },

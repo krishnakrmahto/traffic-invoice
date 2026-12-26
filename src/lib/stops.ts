@@ -1,5 +1,6 @@
-import { JUNCTION_MATCH_M } from '@/constants/copy';
+import { Copy, JUNCTION_MATCH_M } from '@/constants/copy';
 import { haversineMeters, nearestJunction, stopsOf, UNNAMED_STRETCH } from '@/lib/junctions';
+import { measuredSeconds } from '@/lib/ride-meter';
 import type { RideSessionSample } from '@/lib/ride-session';
 import type { Place, Ride, Stop } from '@/lib/types';
 
@@ -23,10 +24,10 @@ type OpenStop = {
 export function stopsFromSamples(samples: RideSessionSample[], places: Place[]): Stop[] {
   const stops: OpenStop[] = [];
 
-  samples.forEach(({ sample, stuck }, index) => {
-    const previous = samples[index - 1];
-    const seconds = previous ? (sample.timestamp - previous.sample.timestamp) / 1000 : 0;
-    if (!stuck || seconds <= 0) {
+  samples.forEach(({ sample, stuck, afterPause }, index) => {
+    const previous = afterPause ? undefined : samples[index - 1];
+    const seconds = previous ? measuredSeconds(sample, previous.sample) : 0;
+    if (!stuck || !previous || seconds <= 0) {
       return;
     }
     const { latitude: lat, longitude: lng } = sample;
@@ -124,6 +125,12 @@ export function stopToName(ride: Ride): Stop | undefined {
 
 /** One line for a whole ride: its longest named stop, and how many other places there were. */
 export function rideTitle(ride: Ride): string {
+  if (ride.noGps) {
+    return Copy.noGpsRide;
+  }
+  if (ride.stuckSeconds === 0) {
+    return Copy.clearRide;
+  }
   const stops = stopsOf(ride);
   const name = stops.find((stop) => stop.name)?.name ?? UNNAMED_STRETCH;
   return stops.length > 1 ? `${name} + ${stops.length - 1} more` : name;

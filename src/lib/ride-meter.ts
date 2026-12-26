@@ -1,4 +1,5 @@
 import {
+  GPS_LOST_MS,
   GPS_SAMPLE_MS,
   MAX_GPS_ACCURACY_M,
   STUCK_DISTANCE_M,
@@ -45,6 +46,12 @@ export function shouldAcceptSample(sample: GpsSample, previousAcceptedAt: number
   return sample.timestamp - previousAcceptedAt >= GPS_SAMPLE_MS - 250;
 }
 
+/** Seconds between two readings. None after a long silence, because nobody knows what the road did meanwhile. */
+export function measuredSeconds(current: GpsSample, previous: GpsSample): number {
+  const gapMs = current.timestamp - previous.timestamp;
+  return gapMs > GPS_LOST_MS ? 0 : Math.max(0, gapMs / 1000);
+}
+
 export type MeterTick = {
   stuck: boolean;
   stuckSecondsDelta: number;
@@ -56,7 +63,6 @@ export function tickMeter(current: GpsSample, previous: GpsSample | null): Meter
   if (!previous) {
     return { stuck, stuckSecondsDelta: 0, distanceKmDelta: 0 };
   }
-  const elapsedSeconds = Math.max(0, (current.timestamp - previous.timestamp) / 1000);
   const distanceKmDelta =
     haversineMeters(
       previous.latitude,
@@ -66,7 +72,7 @@ export function tickMeter(current: GpsSample, previous: GpsSample | null): Meter
     ) / 1000;
   return {
     stuck,
-    stuckSecondsDelta: stuck ? elapsedSeconds : 0,
+    stuckSecondsDelta: stuck ? measuredSeconds(current, previous) : 0,
     distanceKmDelta,
   };
 }

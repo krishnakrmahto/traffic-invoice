@@ -2,10 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
   DEFAULT_FUEL_PRICE,
-  DEFAULT_RIDES_PER_WEEK,
   DEFAULT_WORKING_DAYS,
   DEFAULT_WORKING_HOURS,
-  VEHICLE_DEFAULTS,
 } from '@/constants/copy';
 import { normalizeCostBasis } from '@/lib/calculations';
 import type { Place, Profile, Ride } from '@/lib/types';
@@ -23,12 +21,12 @@ const KEYS = {
 export const DEFAULT_PROFILE: Profile = {
   annualCtc: 0,
   vehicle: 'two_wheeler',
-  mileageKmPerLitre: VEHICLE_DEFAULTS.two_wheeler.mileage,
   fuelPrice: DEFAULT_FUEL_PRICE,
   workingHoursPerDay: DEFAULT_WORKING_HOURS,
   workingDaysPerYear: DEFAULT_WORKING_DAYS,
   costBasis: 'both',
-  ridesPerWeek: DEFAULT_RIDES_PER_WEEK,
+  bubbleOn: true,
+  bubbleTime: 'stuck',
 };
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {

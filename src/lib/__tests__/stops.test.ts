@@ -6,7 +6,7 @@ import type { Ride } from '@/lib/types';
 
 const SILK_BOARD = { lat: 12.9172, lng: 77.6228 };
 const HEBBAL = { lat: 13.0358, lng: 77.597 };
-const KENGERI = { lat: 12.8, lng: 77.5 };
+const KENGERI = { lat: 12.5, lng: 77.5 };
 const START = Date.parse('2026-12-01T03:30:00.000Z');
 
 type Leg = { lat: number; lng: number; seconds: number; stuck: boolean };
@@ -119,7 +119,7 @@ describe('splitRide', () => {
       expect.arrayContaining([['Silk Board', 1], ['Hebbal', 1], [undefined, 1]]),
     );
     expect(bill?.lines.reduce((sum, line) => sum + line.rupees, 0)).toBe(100);
-    expect(rankJunctions(rides).find((item) => item.name === 'Hebbal')?.recordedMinutes).toBeCloseTo(5.55);
+    expect(rankJunctions(rides).find((item) => item.name === 'Hebbal')?.stuckMinutes).toBeCloseTo(5.55);
   });
 });
 

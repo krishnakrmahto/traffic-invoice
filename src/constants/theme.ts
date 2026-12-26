@@ -27,6 +27,8 @@ export const Colors = {
     textSecondary: '#565D58',
     stamp: '#C8102E',
     rule: '#C9CEC6',
+    /** Edges of things to type in, which have to be easier to see than a rule. */
+    field: '#757D77',
     signal: '#0B6B40',
     action: '#141716',
     onAction: '#FFFFFF',
@@ -39,6 +41,7 @@ export const Colors = {
     textSecondary: '#A9B1AB',
     stamp: '#FF6A5E',
     rule: '#353C38',
+    field: '#6F7873',
     signal: '#56C98F',
     action: '#F1F4EF',
     onAction: '#141716',

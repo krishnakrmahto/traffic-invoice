@@ -22,7 +22,7 @@ export function Paper({ children }: { children: ReactNode }) {
   );
 }
 
-export function PaperHead({ title, stamp }: { title: string; stamp: ReactNode }) {
+export function PaperHead({ title, stamp }: { title: string; stamp?: ReactNode }) {
   return (
     <View style={styles.head}>
       <View style={styles.headText}>

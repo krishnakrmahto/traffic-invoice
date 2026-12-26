@@ -4,12 +4,12 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MeterAmount } from '@/components/amount';
 import { BrakeLamp } from '@/components/brake-lamp';
-import { JamScene } from '@/components/jam-scene';
+import { RoadSign } from '@/components/road-sign';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -20,19 +20,20 @@ import { useApp } from '@/context/app-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useContentWidth, useShortScreen } from '@/hooks/use-content-width';
 import {
-  includesSalary,
   normalizeCostBasis,
   profileRideCost,
+  profileRideFuel,
   rideFuelLitres,
 } from '@/lib/calculations';
-import { createId, formatKm } from '@/lib/format';
+import { createId, formatClock } from '@/lib/format';
 import { junctionSign } from '@/lib/junctions';
-import { speedKmh } from '@/lib/ride-meter';
-import { elapsedSeconds, type RideSession } from '@/lib/ride-session';
+import { elapsedSeconds, isGpsLost, type RideSession } from '@/lib/ride-session';
 import {
   clearRideSession,
   ensureRideSession,
   loadRideSession,
+  pauseRideSession,
+  resumeRideSession,
 } from '@/lib/ride-session-store';
 import {
   startBackgroundRideTracking,
@@ -52,19 +53,19 @@ function clock(totalSeconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-/** Permission steps, asked from the back of the queue. */
+/** Permission steps. Plain on purpose: this is the moment to be trusted, not funny. */
 function RoadCard({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   const short = useShortScreen();
-  const width = useContentWidth() + ScreenPadding * 2;
   return (
     <Screen background={Road.asphalt} style={styles.roadCard} footer={children}>
       <StatusBar style="light" />
-      <JamScene width={width} compact={short} style={styles.roadScene} sign={junctionSign()}>
+      <RoadSign compact={short} sign={junctionSign()} />
+      <View>
         <ThemedText style={[styles.roadTitle, short && styles.roadTitleShort]} maxFontSizeMultiplier={1.15}>
           {title}
         </ThemedText>
         <ThemedText style={styles.roadBody}>{body}</ThemedText>
-      </JamScene>
+      </View>
     </Screen>
   );
 }
@@ -77,11 +78,12 @@ export default function LiveRideScreen() {
   const [backgroundTracking, setBackgroundTracking] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [hasFix, setHasFix] = useState(false);
+  const [lost, setLost] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [stuckSeconds, setStuckSeconds] = useState(0);
-  const [distanceKm, setDistanceKm] = useState(0);
-  const [speed, setSpeed] = useState<number | null>(null);
-  const [ending, setEnding] = useState(false);
+  const [pausedAt, setPausedAt] = useState<string | null>(null);
+  // Ending, pausing, or resuming.
+  const [busy, setBusy] = useState(false);
 
   const sessionRef = useRef<RideSession | null>(null);
   const subscription = useRef<Location.LocationSubscription | null>(null);
@@ -99,10 +101,16 @@ export default function LiveRideScreen() {
     setStuck(session.stuck);
     setHasFix(session.lastSample != null);
     setStuckSeconds(session.stuckSeconds);
-    setDistanceKm(session.distanceKm);
-    setSpeed(speedKmh(session.speedMps));
+    setLost(isGpsLost(session));
     setBackgroundTracking(session.backgroundTracking);
-    setElapsed(elapsedSeconds(session.startedAt));
+    setElapsed(elapsedSeconds(session));
+    setPausedAt(session.pausedAt);
+  };
+
+  const beginRide = async () => {
+    const session = await ensureRideSession();
+    syncFromSession(session);
+    setPermission('granted');
   };
 
   useEffect(() => {
@@ -117,18 +125,34 @@ export default function LiveRideScreen() {
         setPermission('granted');
         return;
       }
-      setPermission('explain');
+      // Explained once. After that, starting a ride is a single tap.
+      const { granted } = await Location.getForegroundPermissionsAsync();
+      if (cancelled) {
+        return;
+      }
+      if (!granted) {
+        setPermission('explain');
+        return;
+      }
+      syncFromSession(await ensureRideSession());
+      if (!cancelled) {
+        setPermission('granted');
+      }
     })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const beginRide = async () => {
-    const session = await ensureRideSession();
-    syncFromSession(session);
-    setPermission('granted');
-  };
+  // The ride can be paused or resumed from the bubble while this screen is in the background.
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void loadRideSession().then(syncFromSession);
+      }
+    });
+    return () => listener.remove();
+  }, []);
 
   const askForegroundPermission = async () => {
     const result = await Location.requestForegroundPermissionsAsync();
@@ -153,8 +177,10 @@ export default function LiveRideScreen() {
     await beginRide();
   };
 
+  const paused = pausedAt != null;
+
   useEffect(() => {
-    if (permission !== 'granted') {
+    if (permission !== 'granted' || paused) {
       return;
     }
 
@@ -207,24 +233,46 @@ export default function LiveRideScreen() {
       subscription.current?.remove();
       subscription.current = null;
     };
-  }, [permission]);
+  }, [permission, paused]);
 
-  const endRide = async () => {
-    setEnding(true);
+  const stopTracking = async () => {
     subscription.current?.remove();
     subscription.current = null;
     await stopRideTracking();
+  };
+
+  const pauseRide = async () => {
+    setBusy(true);
+    await stopTracking();
+    syncFromSession(await pauseRideSession());
+    setBusy(false);
+  };
+
+  const resumeRide = async () => {
+    setBusy(true);
+    syncFromSession(await resumeRideSession());
+    setBusy(false);
+  };
+
+  const endRide = async () => {
+    setBusy(true);
+    await stopTracking();
     const session = (await loadRideSession()) ?? sessionRef.current;
     const stops = stopsFromSamples(session?.samples ?? [], places);
     const stuckTotal = session?.stuckSeconds ?? stuckSeconds;
     const ride: Ride = {
       id: createId(),
       startedAt: session?.startedAt ?? new Date().toISOString(),
-      endedAt: new Date().toISOString(),
+      // Ending a paused ride means it was over when it was paused.
+      endedAt: session?.pausedAt ?? new Date().toISOString(),
+      pausedSeconds: session?.pausedSeconds || undefined,
       stuckSeconds: stuckTotal,
-      distanceKm: session?.distanceKm ?? distanceKm,
+      distanceKm: session?.distanceKm ?? 0,
       rupeesLost: profileRideCost(profile, stuckTotal),
       fuelLitres: rideFuelLitres(stuckTotal, profile.vehicle),
+      fuelRupees: profileRideFuel(profile, stuckTotal),
+      // One reading on its own measures nothing.
+      noGps: (session?.samples.length ?? 0) < 2 || undefined,
       stops,
       ...longestStopFields(stops, stuckTotal),
       costBasis,
@@ -287,10 +335,22 @@ export default function LiveRideScreen() {
     );
   }
 
-  const state = !hasFix ? 'waiting' : stuck ? 'stuck' : 'moving';
-  const palette = Meter[scheme][state];
-  const word = { waiting: Copy.waitingWord, stuck: Copy.stuckWord, moving: Copy.movingWord }[state];
-  const detail = { waiting: Copy.waitingDetail, stuck: Copy.stuckDetail, moving: Copy.movingDetail }[state];
+  const state = paused ? 'paused' : !hasFix ? 'waiting' : lost ? 'lost' : stuck ? 'stuck' : 'moving';
+  const palette = Meter[scheme][state === 'paused' || state === 'lost' ? 'waiting' : state];
+  const word = {
+    paused: Copy.pausedWord,
+    waiting: Copy.waitingWord,
+    lost: Copy.lostWord,
+    stuck: Copy.stuckWord,
+    moving: Copy.movingWord,
+  }[state];
+  const detail = {
+    paused: pausedAt ? `Since ${formatClock(pausedAt)}` : '',
+    waiting: Copy.waitingDetail,
+    lost: Copy.lostDetail,
+    stuck: Copy.stuckDetail,
+    moving: Copy.movingDetail,
+  }[state];
   const color = { color: palette.text };
   const muted = { color: palette.muted };
 
@@ -308,10 +368,10 @@ export default function LiveRideScreen() {
               {detail}
             </ThemedText>
           </View>
-          {backgroundTracking ? (
+          {backgroundTracking || paused ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Leave this screen. The meter keeps running."
+              accessibilityLabel={paused ? 'Leave this screen. The ride stays paused.' : 'Leave this screen. The meter keeps running.'}
               hitSlop={8}
               onPress={() => router.replace('/(tabs)')}
               style={styles.minimise}>
@@ -326,30 +386,40 @@ export default function LiveRideScreen() {
 
         <View style={styles.meter}>
           <MeterAmount value={rupees} width={width} max={176} color={palette.amount} />
-          <ThemedText type="bold" style={color}>
-            ₹{profileRideCost(profile, 60)} for every minute stuck
-          </ThemedText>
-          {includesSalary(costBasis) && profile.annualCtc <= 0 ? (
-            <Pressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/(tabs)/settings')}>
-              <ThemedText style={[styles.link, color]}>{Copy.defaultCtcBanner}</ThemedText>
-            </Pressable>
-          ) : null}
         </View>
 
         <View style={styles.readings}>
           <Reading label="Stuck" value={clock(stuckSeconds)} color={palette.text} muted={palette.muted} />
           <Reading label="Ride" value={clock(elapsed)} color={palette.text} muted={palette.muted} />
-          <Reading label="km" value={formatKm(distanceKm)} color={palette.text} muted={palette.muted} />
-          <Reading
-            label="km/h"
-            value={speed == null ? '–' : speed.toFixed(0)}
-            color={palette.text}
-            muted={palette.muted}
-          />
         </View>
         <ThemedText type="small" style={[styles.tracking, muted]}>
-          {backgroundTracking ? Copy.trackingBackground : Copy.backgroundLimited}
+          {paused
+            ? backgroundTracking
+              ? Copy.pausedKeepingGps
+              : Copy.pausedTracking
+            : backgroundTracking
+              ? Copy.trackingBackground
+              : Copy.backgroundLimited}
         </ThemedText>
+        <View style={styles.pause}>
+          {paused ? (
+            <Button
+              label={Copy.continueRide}
+              variant="meter"
+              disabled={busy}
+              onPress={() => void resumeRide()}
+              style={styles.resume}
+            />
+          ) : (
+            <HoldButton
+              label={Copy.pauseRide}
+              holdingLabel={Copy.endRideHolding}
+              outline={palette.text}
+              disabled={busy}
+              onComplete={() => void pauseRide()}
+            />
+          )}
+        </View>
       </SafeAreaView>
 
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.bumper}>
@@ -358,7 +428,7 @@ export default function LiveRideScreen() {
           <HoldButton
             label={Copy.endRide}
             holdingLabel={Copy.endRideHolding}
-            disabled={ending}
+            disabled={busy}
             onComplete={() => void endRide()}
           />
           <BrakeLamp on={state === 'stuck'} size={1.5} />
@@ -384,13 +454,8 @@ function Reading({ label, value, color, muted }: { label: string; value: string;
 const styles = StyleSheet.create({
   roadCard: {
     flexGrow: 1,
-    paddingTop: 0,
-    paddingBottom: 0,
-  },
-  roadScene: {
-    marginHorizontal: -ScreenPadding,
-    flexGrow: 1,
     justifyContent: 'space-between',
+    paddingTop: 0,
   },
   roadTitle: {
     color: Road.white,
@@ -441,9 +506,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.two,
   },
-  link: {
-    textDecorationLine: 'underline',
-  },
   readings: {
     flexDirection: 'row',
     gap: Spacing.two,
@@ -453,12 +515,20 @@ const styles = StyleSheet.create({
   },
   readingValue: {
     fontFamily: Fonts.display,
-    fontSize: 32,
-    lineHeight: 34,
+    fontSize: 46,
+    lineHeight: 48,
     fontVariant: ['tabular-nums'],
   },
   tracking: {
-    paddingVertical: Spacing.three,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.two + 4,
+  },
+  pause: {
+    flexDirection: 'row',
+    paddingBottom: Spacing.three,
+  },
+  resume: {
+    flex: 1,
   },
   bumper: {
     backgroundColor: Road.rubber,

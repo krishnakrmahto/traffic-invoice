@@ -16,7 +16,7 @@ function ride(junctionName: string | undefined, stuckSeconds: number): Ride {
 }
 
 describe('worstRecordedJunction', () => {
-  it('goes by recorded minutes, not the sample minutes', () => {
+  it('goes by time lost, not by how famous a junction is', () => {
     expect(worstRecordedJunction([ride('Silk Board', 60), ride('Mekhri Circle', 300)])).toBe('Mekhri Circle');
   });
 

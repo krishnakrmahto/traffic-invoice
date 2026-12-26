@@ -1,5 +1,4 @@
-import { JUNCTION_MATCH_M } from '@/constants/copy';
-import { haversineMeters, SEEDED_JUNCTIONS, stopsOf } from '@/lib/junctions';
+import { coversSpot, haversineMeters, MAP_JUNCTIONS, savedStopsOf, SEEDED_JUNCTIONS } from '@/lib/junctions';
 import { longestStopFields } from '@/lib/stops';
 import type { Place, Ride, Stop } from '@/lib/types';
 
@@ -14,7 +13,7 @@ export function suggestNames(stop: Stop, places: Place[]): string[] {
   if (lat == null || lng == null) {
     return [];
   }
-  const nearby = [...places, ...SEEDED_JUNCTIONS]
+  const nearby = [...places, ...SEEDED_JUNCTIONS, ...MAP_JUNCTIONS]
     .map((place) => ({ name: place.name, distanceM: haversineMeters(lat, lng, place.lat, place.lng) }))
     .filter((place) => place.distanceM <= SUGGEST_WITHIN_M && place.name !== stop.name)
     .sort((a, b) => a.distanceM - b.distanceM)
@@ -25,7 +24,7 @@ export function suggestNames(stop: Stop, places: Place[]): string[] {
 /** Uses the spelling already known, so "silk board" lands on the Silk Board line of the bill. */
 function knownSpelling(name: string, places: Place[]): string {
   const cleaned = name.trim().replace(/\s+/g, ' ');
-  const match = [...SEEDED_JUNCTIONS, ...places].find(
+  const match = [...SEEDED_JUNCTIONS, ...places, ...MAP_JUNCTIONS].find(
     (place) => place.name.toLowerCase() === cleaned.toLowerCase(),
   );
   return match?.name ?? cleaned;
@@ -64,15 +63,16 @@ export function nameSpot(
   // Renaming from the spot a place was made at fixes the name everywhere. From further away it is a new place.
   const renamed = places.some((place) => place.name === stop.name && isHere(place)) ? stop.name : undefined;
 
+  // Not compared by name, because a name from the map is shown but never saved.
   const isTarget = (item: Ride, candidate: Stop) =>
-    item.id === ride.id && candidate.lat === lat && candidate.lng === lng && candidate.name === stop.name;
+    item.id === ride.id && candidate.lat === lat && candidate.lng === lng;
   const isAffected = (item: Ride, candidate: Stop) =>
     isTarget(item, candidate) ||
     (renamed != null && candidate.name === renamed) ||
     (!candidate.name &&
       candidate.lat != null &&
       candidate.lng != null &&
-      haversineMeters(lat, lng, candidate.lat, candidate.lng) <= JUNCTION_MATCH_M);
+      coversSpot(haversineMeters(lat, lng, candidate.lat, candidate.lng), candidate.lat, candidate.lng));
 
   return {
     places: [
@@ -82,7 +82,7 @@ export function nameSpot(
         .map((place) => (place.name === renamed ? { ...place, name: nextName } : place)),
     ],
     rides: rides.map((item) => {
-      const current = stopsOf(item);
+      const current = savedStopsOf(item);
       if (!current.some((candidate) => isAffected(item, candidate))) {
         return item;
       }

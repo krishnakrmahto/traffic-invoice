@@ -23,7 +23,8 @@ export default function TabLayout() {
     <Tabs
       tabBar={(props) => (
         <View>
-          <MeterBar />
+          {/* Home is where rides start. Elsewhere the bar would only take space from the screen. */}
+          <MeterBar offerStart={props.state.routes[props.state.index].name === 'index'} />
           <BottomTabBar {...props} />
         </View>
       )}

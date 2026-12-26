@@ -1,12 +1,15 @@
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/ui/button';
 import { Copy } from '@/constants/copy';
 import { Road, Spacing } from '@/constants/theme';
 import { useApp } from '@/context/app-context';
 import { useContentWidth } from '@/hooks/use-content-width';
 import { useTheme } from '@/hooks/use-theme';
+import { formatRides, formatStuck } from '@/lib/format';
 import { rankJunctions } from '@/lib/junctions';
 
 const LIGHT_WIDTH = 10;
@@ -19,24 +22,12 @@ function lightUnit(maxMinutes: number, width: number): number {
   return MINUTES_PER_LIGHT.find((unit) => maxMinutes / unit <= fits) ?? Math.ceil(maxMinutes / fits);
 }
 
-/** Traffic seen from behind: one brake light per few minutes. Lit ones are yours. */
-function Queue({ recorded, sample, unit }: { recorded: number; sample: number; unit: number }) {
-  const theme = useTheme();
-  const lit = recorded > 0 ? Math.max(1, Math.round(recorded / unit)) : 0;
-  const unlit = sample > 0 ? Math.max(1, Math.round(sample / unit)) : 0;
-
+/** Traffic seen from behind: one brake light per few minutes. */
+function Queue({ minutes, unit }: { minutes: number; unit: number }) {
   return (
     <View style={styles.queue} importantForAccessibility="no-hide-descendants" aria-hidden>
-      {Array.from({ length: lit + unlit }, (_, index) => (
-        <View
-          key={index}
-          style={[
-            styles.light,
-            index < lit
-              ? { backgroundColor: Road.lampOn, borderColor: Road.lampOn }
-              : { borderColor: theme.textSecondary },
-          ]}
-        />
+      {Array.from({ length: Math.max(1, Math.round(minutes / unit)) }, (_, index) => (
+        <View key={index} style={styles.light} />
       ))}
     </View>
   );
@@ -46,63 +37,47 @@ export default function JunctionsScreen() {
   const { rides } = useApp();
   const theme = useTheme();
   const ranks = rankJunctions(rides);
-  const hasRecorded = ranks.some((item) => item.recordedMinutes > 0);
   const width = useContentWidth();
-  const unit = lightUnit(Math.max(...ranks.map((item) => item.stuckMinutes), 1), width);
+  const unit = lightUnit(ranks[0]?.stuckMinutes ?? 1, width);
 
   return (
     <Screen tabBar>
       <View style={styles.intro}>
         <ThemedText type="display">Worst Junctions</ThemedText>
-        <ThemedText type="bold">{Copy.onThisPhone}</ThemedText>
         <ThemedText themeColor="textSecondary">
-          {hasRecorded
-            ? 'Ranked by your stuck minutes, plus a small sample. Not live city data.'
-            : `${Copy.sampleRanking} Not live city data.`}
+          {ranks.length > 0 ? 'Ranked by the minutes you were stuck there.' : Copy.emptyJunctions}
         </ThemedText>
       </View>
 
-      <View style={styles.legend}>
-        <View style={[styles.light, { backgroundColor: Road.lampOn, borderColor: Road.lampOn }]} />
-        <ThemedText type="small">Your minutes</ThemedText>
-        <View style={[styles.light, styles.legendGap, { borderColor: theme.textSecondary }]} />
-        <ThemedText type="small">Sample</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.unit}>
-          1 light = {unit} min
-        </ThemedText>
-      </View>
-
-      <View>
-        {ranks.map((junction, index) => {
-          const worst = index === 0;
-          return (
-            <View key={junction.name} style={[styles.row, { borderColor: theme.rule }]}>
-              <View style={styles.heading}>
-                <ThemedText type={worst ? 'display' : 'subtitle'} style={styles.name}>
-                  {index + 1}. {junction.name}
-                </ThemedText>
-                <ThemedText type={worst ? 'display' : 'subtitle'}>
-                  {Math.round(junction.stuckMinutes)}
+      {ranks.length > 0 ? (
+        <>
+          <View style={styles.legend}>
+            <View style={styles.light} />
+            <ThemedText type="small">= {unit} min of yours</ThemedText>
+          </View>
+          <View>
+            {ranks.map((junction, index) => {
+              const type = index === 0 ? 'display' : 'subtitle';
+              return (
+                <View key={junction.name} style={[styles.row, { borderColor: theme.rule }]}>
+                  <View style={styles.heading}>
+                    <ThemedText type={type} style={styles.name}>
+                      {index + 1}. {junction.name}
+                    </ThemedText>
+                    <ThemedText type={type}>{formatStuck(junction.stuckMinutes * 60)}</ThemedText>
+                  </View>
+                  <Queue minutes={junction.stuckMinutes} unit={unit} />
                   <ThemedText type="small" themeColor="textSecondary">
-                    {' '}
-                    min
+                    Stuck here on {formatRides(junction.rides)}
                   </ThemedText>
-                </ThemedText>
-              </View>
-              <Queue
-                recorded={junction.recordedMinutes}
-                sample={junction.stuckMinutes - junction.recordedMinutes}
-                unit={unit}
-              />
-              {junction.recordedMinutes > 0 ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {junction.recordedMinutes.toFixed(1)} min from your rides
-                </ThemedText>
-              ) : null}
-            </View>
-          );
-        })}
-      </View>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      ) : (
+        <Button label={Copy.startRide} onPress={() => router.push('/ride')} />
+      )}
     </Screen>
   );
 }
@@ -115,13 +90,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  legendGap: {
-    marginLeft: Spacing.two,
-  },
-  unit: {
-    flex: 1,
-    textAlign: 'right',
   },
   row: {
     borderTopWidth: 1.5,
@@ -144,6 +112,6 @@ const styles = StyleSheet.create({
     width: LIGHT_WIDTH,
     height: 15,
     borderRadius: 3,
-    borderWidth: 1.5,
+    backgroundColor: Road.lampOn,
   },
 });

@@ -1,30 +1,34 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, StyleSheet, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, type ScrollViewInstance } from 'react-native';
 
 import { RideReceipt } from '@/components/ride-receipt';
 import { Screen } from '@/components/screen';
-import { SharePoster, ridePoster } from '@/components/share-poster';
+import { ShareSheet } from '@/components/share-sheet';
 import { SpotNamer } from '@/components/spot-namer';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Copy } from '@/constants/copy';
-import { Spacing } from '@/constants/theme';
 import { useApp } from '@/context/app-context';
+import { useBubblePermission } from '@/hooks/use-bubble-permission';
 import { useContentWidth } from '@/hooks/use-content-width';
 import { suggestNames } from '@/lib/places';
-import { captureAndShare, STORY_HEIGHT, STORY_WIDTH } from '@/lib/share';
+import { ridePoster } from '@/lib/poster';
+import { rideShareCaption } from '@/lib/share-caption';
 import { stopToName } from '@/lib/stops';
 import type { Stop } from '@/lib/types';
 
+/** Long enough for the question to be on the page before scrolling to it. */
+const SCROLL_DELAY_MS = 60;
+
 export default function RideSummaryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { nameRideSpot, places, rides } = useApp();
+  const { nameRideSpot, places, profile, rides } = useApp();
   const ride = rides.find((item) => item.id === id);
-  const posterRef = useRef<ViewInstance>(null);
+  const bubble = useBubblePermission();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const width = useContentWidth();
-  const [error, setError] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
   const [tapped, setTapped] = useState<Stop>();
   const [spotSaved, setSpotSaved] = useState(false);
 
@@ -48,19 +52,7 @@ export default function RideSummaryScreen() {
 
   const openStop = (stop: Stop) => {
     setTapped(stop);
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
-  };
-
-  const share = async () => {
-    setError('');
-    try {
-      await captureAndShare(posterRef, 'Traffic Bill ride receipt', {
-        width: STORY_WIDTH,
-        height: STORY_HEIGHT,
-      });
-    } catch (shareError) {
-      setError(shareError instanceof Error ? shareError.message : 'Could not share the receipt.');
-    }
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), SCROLL_DELAY_MS);
   };
 
   return (
@@ -69,15 +61,23 @@ export default function RideSummaryScreen() {
         scrollRef={scrollRef}
         footer={
           <>
-            {error ? (
-              <ThemedText type="smallBold" themeColor="stamp" accessibilityLiveRegion="assertive">
-                {error}
-              </ThemedText>
-            ) : null}
-            <Button label="Share this ride" onPress={() => void share()} />
+            {ride.noGps ? null : <Button label={Copy.shareRideTitle} onPress={() => setShareOpen(true)} />}
             <Button label="Back to my bill" variant="secondary" onPress={() => router.replace('/(tabs)')} />
           </>
         }>
+        <RideReceipt ride={ride} places={places} width={width} onStop={openStop} />
+        {spotSaved && !asking ? (
+          <ThemedText type="smallBold" themeColor="signal" accessibilityLiveRegion="polite">
+            {Copy.spotSaved}
+          </ThemedText>
+        ) : null}
+        {bubble.supported && !bubble.allowed ? (
+          <Pressable accessibilityRole="button" hitSlop={12} onPress={bubble.ask}>
+            <ThemedText type="small" style={styles.link}>
+              {Copy.bubbleOffer}
+            </ThemedText>
+          </Pressable>
+        ) : null}
         {asking ? (
           <SpotNamer
             key={asking.at}
@@ -86,29 +86,22 @@ export default function RideSummaryScreen() {
             onName={(name) => void nameIt(asking, name)}
           />
         ) : null}
-        <View>
-          {spotSaved && !asking ? (
-            <ThemedText type="smallBold" themeColor="signal" accessibilityLiveRegion="polite" style={styles.saved}>
-              {Copy.spotSaved}
-            </ThemedText>
-          ) : null}
-          <RideReceipt ride={ride} width={width} onStop={openStop} />
-        </View>
-        <View style={styles.poster}>
-          <ThemedText type="subtitle">Your share image</ThemedText>
-          <SharePoster poster={ridePoster(ride)} previewHeight={420} captureRef={posterRef} />
-        </View>
       </Screen>
+
+      <ShareSheet
+        visible={shareOpen}
+        title={Copy.shareRideTitle}
+        posterFor={(details) => ridePoster(ride, profile.name, details)}
+        captionFor={(details) => rideShareCaption(ride, details)}
+        onClose={() => setShareOpen(false)}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  saved: {
-    paddingBottom: Spacing.two,
-  },
-  poster: {
-    gap: Spacing.two,
+  link: {
+    textDecorationLine: 'underline',
   },
 });

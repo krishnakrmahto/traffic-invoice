@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   applySamplesToSession,
   createRideSession,
+  pauseSession,
+  resumeSession,
   type RideSession,
 } from '@/lib/ride-session';
 import type { GpsSample } from '@/lib/types';
@@ -27,7 +29,8 @@ export async function loadRideSession(): Promise<RideSession | null> {
   }
   try {
     const parsed = JSON.parse(raw) as RideSession;
-    return parsed?.active ? parsed : null;
+    // A ride started before an update can miss newer fields.
+    return parsed?.active ? { ...createRideSession(parsed.startedAt), ...parsed } : null;
   } catch {
     return null;
   }
@@ -82,4 +85,24 @@ export async function setRideSessionBackgroundTracking(
     await saveRideSession(next);
     return next;
   });
+}
+
+function changeRideSession(change: (session: RideSession) => RideSession): Promise<RideSession | null> {
+  return withRideSessionLock(async () => {
+    const session = await loadRideSession();
+    if (!session) {
+      return null;
+    }
+    const next = change(session);
+    await saveRideSession(next);
+    return next;
+  });
+}
+
+export function pauseRideSession(): Promise<RideSession | null> {
+  return changeRideSession((session) => pauseSession(session));
+}
+
+export function resumeRideSession(): Promise<RideSession | null> {
+  return changeRideSession((session) => resumeSession(session));
 }

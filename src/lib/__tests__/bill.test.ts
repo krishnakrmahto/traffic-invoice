@@ -1,5 +1,5 @@
-import { billFromRides, yearlyPace, type Bill } from '@/lib/bill';
-import { billShareCaption } from '@/lib/share-caption';
+import { billFromRides, type Bill } from '@/lib/bill';
+import { billShareCaption, rideShareCaption } from '@/lib/share-caption';
 import type { Ride } from '@/lib/types';
 
 let count = 0;
@@ -61,24 +61,41 @@ describe('billFromRides', () => {
     expect(bill?.latest.endedAt).toBe('2026-12-09T04:00:00.000Z');
   });
 
+  it('splits petrol from time, unless an older ride mixed them', () => {
+    const rides = [
+      ride({ rupeesLost: 300, fuelRupees: 30, costBasis: 'both' }),
+      ride({ rupeesLost: 40, costBasis: 'petrol' }),
+      ride({ rupeesLost: 200, costBasis: 'salary' }),
+    ];
+    expect(billFromRides(rides, 8)).toMatchObject({ totalInr: 540, fuelInr: 70 });
+    expect(billFromRides(rides, 8)?.fuelLitres).toBeCloseTo(0.6);
+    expect(billFromRides([...rides, ride({ costBasis: 'both' })], 8)?.fuelInr).toBeUndefined();
+  });
+
+  it('leaves out rides that never had GPS', () => {
+    const blind = ride({ noGps: true, stuckSeconds: 0, rupeesLost: 0 });
+    expect(billFromRides([blind], 8)).toBeNull();
+    expect(billFromRides([blind, ride({})], 8)?.rides).toBe(1);
+  });
+
   it('compares nothing when no time was lost', () => {
     expect(billFromRides([ride({ rupeesLost: 0, stuckSeconds: 0 })], 8)?.comparison).toBeUndefined();
   });
 });
 
-describe('yearlyPace', () => {
-  it('multiplies the average ride and rounds it', () => {
-    const bill = billFromRides([ride({ rupeesLost: 300 }), ride({ rupeesLost: 401 })], 8) as Bill;
-    expect(yearlyPace(bill, 10)).toBe(182_000);
-    expect(yearlyPace(bill, 0.5)).toBe(9_100);
-  });
-});
+describe('share captions', () => {
+  const one = billFromRides([ride({ rupeesLost: 1234, stuckSeconds: 2700 })], 8) as Bill;
 
-describe('billShareCaption', () => {
-  it('says what the rides cost and carries the disclaimer', () => {
-    const one = billFromRides([ride({ rupeesLost: 1234, stuckSeconds: 2700 })], 8) as Bill;
-    expect(billShareCaption(one)).toBe(
-      "Bengaluru traffic has cost me ₹1,234 so far. That's 45.0 minutes stuck over 1 ride. Pay up. Or fix the roads. Satirical estimate. Not a real government bill.",
+  it('leaves time out unless asked, because time and amount give away the salary', () => {
+    expect(billShareCaption(one, 'all', false)).toBe(
+      'Bengaluru traffic has cost me ₹1,234 so far. That is about 4 movie tickets. Pay up. Or fix the roads. Satirical estimate. Not a real government bill.',
     );
+    expect(billShareCaption(one, 'week', true)).toContain("₹1,234 this week. That's 45 min stuck over 1 ride.");
+    expect(rideShareCaption(ride({}), false)).not.toMatch(/\d+ (min|h)\b/);
+    expect(rideShareCaption(ride({}), true)).toContain('30 min stuck');
+  });
+
+  it('celebrates a clear road', () => {
+    expect(rideShareCaption(ride({ rupeesLost: 0, stuckSeconds: 0 }), false)).toMatch(/^Bengaluru behaved today/);
   });
 });

@@ -10,21 +10,47 @@ import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Copy } from '@/constants/copy';
-import { Colors, Fonts, Road, ScreenPadding, Spacing } from '@/constants/theme';
+import { Fonts, InvoicePaper, Road, ScreenPadding, Spacing } from '@/constants/theme';
 import { useApp } from '@/context/app-context';
 import { useContentWidth, useShortScreen } from '@/hooks/use-content-width';
+import { profileRideCost } from '@/lib/calculations';
+import { formatInr } from '@/lib/format';
+import { DEFAULT_PROFILE } from '@/lib/storage';
+
+const EXAMPLE_MINUTES = 45;
+/** Seconds of stuck time per tick, so the example moves fast enough to notice. */
+const DEMO_STEP = 6;
 
 /** The second card shows the meter doing its job. */
 function DemoMeter() {
   const width = useContentWidth();
-  const [rupees, setRupees] = useState(128);
+  const [seconds, setSeconds] = useState(12 * 60);
 
   useEffect(() => {
-    const timer = setInterval(() => setRupees((value) => value + 1), 900);
+    const timer = setInterval(() => setSeconds((value) => value + DEMO_STEP), 900);
     return () => clearInterval(timer);
   }, []);
 
-  return <MeterAmount value={rupees} width={width} max={104} color={Road.yellow} />;
+  return (
+    <View>
+      <Text style={styles.example}>{Copy.onboardingSpedUp}</Text>
+      <MeterAmount value={profileRideCost(DEFAULT_PROFILE, seconds)} width={width} max={104} color={Road.yellow} />
+    </View>
+  );
+}
+
+/** The last card shows what a ride turns into. Priced by the real meter, so it never promises more. */
+function ExampleReceipt() {
+  return (
+    <View style={styles.receipt}>
+      <View style={styles.receiptText}>
+        <Text style={styles.receiptSmall}>{Copy.onboardingExample}</Text>
+        <Text style={styles.receiptPlace}>Silk Board, {EXAMPLE_MINUTES} min</Text>
+        <Text style={styles.receiptAmount}>₹{formatInr(profileRideCost(DEFAULT_PROFILE, EXAMPLE_MINUTES * 60))}</Text>
+      </View>
+      <DueStamp thump />
+    </View>
+  );
 }
 
 export default function OnboardingScreen() {
@@ -46,17 +72,22 @@ export default function OnboardingScreen() {
       footer={
         <>
           {last ? (
-            <Button label={Copy.setSalary} variant="meter" onPress={() => void finish(true)} />
+            <>
+              <Button label={Copy.openMeter} variant="meter" onPress={() => void finish(false)} />
+              <Button label={Copy.personalise} variant="ghost" inverted onPress={() => void finish(true)} />
+            </>
           ) : (
-            <Button label={Copy.next} variant="meter" onPress={() => setStep((value) => value + 1)} />
+            <>
+              <Button label={Copy.next} variant="meter" onPress={() => setStep((value) => value + 1)} />
+              <Button label={Copy.skip} variant="ghost" inverted onPress={() => void finish(false)} />
+            </>
           )}
-          <Button label={Copy.skip} variant="ghost" inverted onPress={() => void finish(false)} />
         </>
       }>
       <StatusBar style="light" />
       <JamScene width={width} compact={short} style={styles.scene} sign={Copy.onboardingSigns[step]}>
         <View style={[styles.message, short && styles.messageShort]}>
-          {last ? <DueStamp key="stamp" size={1.2} thump color={Colors.dark.stamp} /> : null}
+          {last ? <ExampleReceipt /> : null}
           {step === 1 ? <DemoMeter /> : null}
           <Text style={[styles.headline, short && styles.headlineShort, step > 0 && styles.headlineSmall]} maxFontSizeMultiplier={1.15}>
             {Copy.onboarding[step]}
@@ -93,6 +124,41 @@ const styles = StyleSheet.create({
   },
   messageShort: {
     minHeight: 206,
+  },
+  example: {
+    color: Road.onAsphalt,
+    fontFamily: Fonts.condensed,
+    fontSize: 17,
+    lineHeight: 22,
+  },
+  receipt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    backgroundColor: InvoicePaper.background,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+  },
+  receiptText: {
+    flex: 1,
+  },
+  receiptSmall: {
+    color: InvoicePaper.muted,
+    fontFamily: Fonts.sans,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  receiptPlace: {
+    color: InvoicePaper.ink,
+    fontFamily: Fonts.monoBold,
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  receiptAmount: {
+    color: InvoicePaper.ink,
+    fontFamily: Fonts.display,
+    fontSize: 46,
+    lineHeight: 50,
   },
   headline: {
     color: Road.white,

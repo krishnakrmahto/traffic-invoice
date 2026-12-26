@@ -20,22 +20,24 @@ export function ctcInputFromRupees(annualCtc: number): string {
   return annualCtc > 0 ? String(annualCtc / LAKH) : '';
 }
 
-export function formatHours(hours: number): string {
-  return hours.toFixed(1);
-}
-
 export function formatKm(km: number): string {
   return km.toFixed(1);
 }
 
-export function formatMinutes(totalSeconds: number): string {
-  const minutes = totalSeconds / 60;
-  return minutes.toFixed(1);
+/** Whole minutes, for reading at a glance. */
+export function formatDuration(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-/** Minutes up to an hour, hours after that. */
+/** Like formatDuration, but a few seconds never read as no time at all. */
 export function formatStuck(totalSeconds: number): string {
-  return totalSeconds < 3600 ? `${formatMinutes(totalSeconds)} minutes` : `${formatHours(totalSeconds / 3600)} hours`;
+  return totalSeconds > 0 && totalSeconds < 60 ? 'under a minute' : formatDuration(totalSeconds);
+}
+
+/** GPS is not exact, so this goes in steps of 50 m, and says nothing when close enough to be there. */
+export function formatAway(meters: number): string | undefined {
+  return meters < 100 ? undefined : `About ${Math.round(meters / 50) * 50} m away`;
 }
 
 export function formatRides(count: number): string {
@@ -59,10 +61,21 @@ export function formatClock(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 }
 
+/** When a ride started and ended. */
+export function formatClockRange(startIso: string, endIso: string): string {
+  return `${formatClock(startIso)} to ${formatClock(endIso)}`;
+}
+
 export function formatDisplayDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   });
+}
+
+/** One date, or the first and the last. */
+export function formatPeriod(firstIso: string, lastIso: string): string {
+  const [first, last] = [formatDisplayDate(firstIso), formatDisplayDate(lastIso)];
+  return first === last ? last : `${first} to ${last}`;
 }

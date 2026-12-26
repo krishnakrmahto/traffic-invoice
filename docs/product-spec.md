@@ -1,11 +1,10 @@
-# Product Spec: Bengaluru Traffic Salary Invoice (Mobile App)
+# Product Spec: Traffic Bill (Mobile App)
 
-Source: https://easymarkdowneditor.com/s?id=aded2e22f7
-
-Build this as a **mobile app only** (Android first, iOS second). Do not build a website as the product.
+Status: revised 26 Dec 2026. Live meter only.
+This supersedes the original calculator spec (https://easymarkdowneditor.com/s?id=aded2e22f7).
 
 Working name: **Traffic Bill**
-Tagline: Bill Bengaluru for the salary your commute eats.
+Tagline: Bill Bengaluru's roads for the salary your commute eats.
 
 This is a satirical civic app. It is not a real invoice, not a government service, and it does not send anything to any authority unless the user shares it themselves.
 
@@ -13,16 +12,16 @@ This is a satirical civic app. It is not a real invoice, not a government servic
 
 ## 1. Goal
 
-A Bengaluru commuter opens the app, enters their home, office, and salary, and gets an official-looking **invoice billed to the city**. The invoice shows:
+A Bengaluru commuter starts a live meter before they set off. While they are stuck, a rupee meter counts up from GPS speed. Each recorded ride goes onto a bill addressed to the agencies that run Bengaluru's roads. A bill shows:
 
-- hours of life lost to traffic per year
-- fuel burned because of traffic
-- rupee value of that lost time
-- a funny comparison line (for example, "equal to 1.4 Goa trips")
+- Time stuck, and the places where it happened
+- Petrol burned while stuck, and what it cost
+- The rupee value of the time lost
+- A comparison line, for example "about 7 filter coffees"
 
-They can also start a **live ride**. While they are stuck, a rupee meter ticks up from GPS speed. After the ride, the app adds that ride to their bill and can place the slowest stretch on a **Worst Junctions** board.
+Bills are built only from rides the phone recorded. There is no calculator, no hypothetical estimate, and no yearly projection.
 
-The shareable invoice image is the viral artifact. The live GPS meter is why this is a mobile app.
+The shareable image is the viral artifact. The live meter is why this is a mobile app.
 
 ---
 
@@ -34,16 +33,14 @@ Bengaluru office commuters, especially IT employees who post on Instagram Storie
 
 ## 3. Platform and stack
 
-- **Expo (React Native) + TypeScript**
+- Expo (React Native) + TypeScript
 - Navigation: Expo Router
-- Local storage only: `expo-sqlite` or AsyncStorage. No login, no backend for v1.
-- Maps and route: `react-native-maps` is optional. Route distance and duration come from the free OSRM public API (`https://router.project-osrm.org`) or, if that fails, from user-entered distance and times.
-- Location: `expo-location`
+- Local storage only: AsyncStorage. No login, no backend.
+- Location: `expo-location` for GPS, `expo-task-manager` for background tracking, `expo-keep-awake` so the screen stays on during a ride
+- Android floating bubble: local Expo module `modules/ride-bubble`. Android only.
+- Place names: a bundled OpenStreetMap extract in `src/constants/bengaluru-places.json`, refreshed by `scripts/update-places.mjs`. No network needed and no maps API key.
 - Share image: `react-native-view-shot` + `expo-sharing`
-- Charts: none required
 - Minimum: Android 8+, portrait only
-
-If a maps API key would block the build, skip the map and use place-name search plus manual fallback. The invoice must still work offline after the user types distance and times.
 
 ---
 
@@ -51,165 +48,170 @@ If a maps API key would block the build, skip the map and use place-name search 
 
 ### 4.1 Onboarding (first launch only)
 
-Three short cards:
+Three cards. Skip is available on every card.
 
 1. "Your commute is costing you salary."
-2. "We turn that into an invoice billed to Bengaluru."
-3. "Start a live ride to bill the minutes you are actually stuck."
+2. "Start a ride when you set off. The meter counts only the minutes you are stuck." A sped-up demo meter, labelled as an example.
+3. "Then we bill it to the agencies that run Bengaluru's roads." An example receipt for Silk Board, 45 minutes, priced by the real meter at the default rate. It shows ₹495, labelled as an example.
 
-Button: **Make my bill**. Skip is allowed.
+Final buttons:
 
-### 4.2 Home
+- **Take me to my meter** opens the app with the default rate.
+- **Personalise my meter** opens setup first.
 
-- Primary button: **Generate invoice**
-- Secondary button: **Start live ride**
-- If past invoices exist, show the latest invoice total and "Share again"
-- Small disclaimer: "Satirical estimate. Not a real government bill."
+### 4.2 Home ("My bill")
 
-### 4.3 Invoice inputs
+Before the first ride:
 
-Fields:
+- Headline: "Ready to bill Bengaluru?"
+- Text: start the meter before you set off, then forget about it.
+- **Personalise my meter** button, with the note "Your meter uses ₹12 lakh CTC until you set your own."
 
-| Field | Required | Default |
-|---|---|---|
-| Home | Yes | none |
-| Office | Yes | none |
-| One-way distance (km) | Yes, if route lookup fails | none |
-| Typical one-way time in traffic (minutes) | Yes | none |
-| Free-flow one-way time (minutes) | Yes | distance_km / 30 km/h × 60 |
-| Commute days per week | Yes | 5 |
-| Trips per day | Yes | 2 |
-| Annual CTC (₹) | Yes | none |
-| Vehicle | Yes | Two-wheeler |
-| Mileage (km per litre) | Yes | Two-wheeler 40, Car 14, Auto/cab 18 |
-| Fuel price (₹ per litre) | Yes | editable, default 100. User can change it. Do not claim this is today's price. |
-| Working hours per day | No | 8 |
-| Working days per year | No | 250 |
+After the first ride:
 
-Place search can be plain text. Do not require Google Places.
+- Scene shows the total so far, time stuck over N rides, and the worst junction on the road sign.
+- "View invoice" opens the full bill.
+- Two tiles: **This week** and **This month**, each with the previous period beside it. Tapping a tile opens that period's bill.
+- **Share your bill** (secondary button).
+- **Last ride** row, which opens its receipt.
 
-Button: **Generate invoice**
+A bottom bar appears only on Home. Idle, it reads "Setting off?" with **Start billing**. While a ride is running, it shows the live amount and state on every tab.
 
-### 4.4 Invoice result
+Footer: "Satirical estimate. Not a real government bill."
 
-Render a full-screen invoice card designed to be screenshotted, plus actions:
+### 4.3 Live meter
 
-- **Share image**
-- **Edit inputs**
-- **Start live ride**
+**Permissions.** Foreground location is explained once, with the line "Start it, then put the phone away." After that, starting a ride is one tap while foreground permission remains granted.
 
-### 4.5 Live ride
+- If Android background location is not granted, the app asks "Using Maps too?" with two choices: keep the meter running in other apps, or continue with the app open.
+- If location is denied, the app shows "Live ride needs location" with Try again, Open phone settings, and Back home. Bills and history keep working.
 
-- Big rupee counter
-- Status: Moving / Stuck
-- Elapsed time, stuck time, distance
-- Current speed
-- Button: **End ride**
-- Keep the screen awake while a ride is active (`expo-keep-awake`)
+**Screen.** The status word sets the colour of the whole screen:
 
-Foreground location is enough for v1. Ask for permission with a plain explanation: "We use your location only during a ride, to measure time spent stuck."
+| State | Word | Colour | Meaning |
+|---|---|---|---|
+| Waiting | Finding GPS | Dark grey | No fix yet. Nothing billed. |
+| Moving | Moving | Green | Speed at or above 10 km/h. Nothing billed. |
+| Stuck | Stuck | Red | Speed below 10 km/h. Billing. |
+| No GPS | No GPS | Dark grey | No reading for 60 seconds. Nothing billed. |
+| Paused | Paused | Dark grey | Paused on purpose. Nothing billed. |
 
-Do not require background location for v1. If the app is backgrounded, pause tracking and show "Ride paused while the app was in the background."
+Also on screen:
 
-### 4.6 Ride summary
+- Large rupee amount with rolling digits
+- Stuck time and ride time
+- Tracking note: "Meter running. You can switch to Maps." or the background-location warning.
+- **Hold to pause** (900 ms hold). Resume is a single tap.
+- **Hold to end ride** (900 ms hold) at the bottom.
+- A minimise control when the ride continues in the background or is paused.
 
-- Stuck minutes
-- ₹ lost on this ride
-- Fuel burned while stuck (estimate)
-- Slowest point, if GPS points exist: latitude/longitude plus nearest known junction name if within 800 m
-- **Add to my invoice**
-- **Share ride receipt**
+### 4.4 Ride summary ("Ride over")
+
+The receipt comes first:
+
+- **Lost on this ride**, with the amount.
+- One summary line: "26 min stuck, worst at Silk Board. That is about 7 filter coffees."
+- Places, each with its time and amount. Stops under 60 seconds appear as "Short stops".
+- Rows: Your time, Fuel (only if petrol is billed), Date, Time, Paused (if any), Stuck, Distance.
+
+Zero-cost rides show "Bengaluru behaved today", ₹0, and "Nothing to bill. Frame this one." There is no DUE stamp. Rides with fewer than two GPS readings show "Ride without GPS". They are not billed and cannot be shared.
+
+**Naming a spot.** If the longest unnamed stop lasted 2 minutes or more, the screen asks once: "Where were you stuck around hh:mm?" It offers up to three nearby names and a free-text field. Tapping any other place also opens the question for it. A name applies to this ride and to earlier and later rides at the same spot.
+
+**Actions.** **Share this ride**, **Back to my bill**. A link offers the floating bubble if Android has not been allowed it yet.
+
+### 4.5 Share
+
+One share sheet for bills and rides.
+
+- Preview of the image
+- **Shape:** Story (1080 × 1920), Square (1080 × 1080), or Invoice (1080 × 1920, a printed bill)
+- **What it shows:** **Amount only** (default) or **Time and places**
+- Caption, with a **Copy caption** button. The caption is never copied automatically.
+- **Share image** opens the system share sheet.
+
+Amount-only images and captions contain:
+
+- The amount, and a comparison line
+- A junction name only if it is one of the well-known seeded junctions. Any other place appears as "Other roads".
+- The name entered in Settings, if any, as the "From" line
+
+They do not contain stuck time, fuel, or personal place names.
+
+Time and places are shown only when the user chooses them. The sheet explains why: time and amount together can reveal the user's salary.
+
+### 4.6 My bill (`/bill`)
+
+- Segmented control: **This week**, **This month**, **All rides**. Weeks start on Monday. Months are calendar months.
+- A printed invoice showing the number, period, billed-to line, and "From". The total is at the top, with time and fuel listed separately, followed by one line per place.
+- Comparison line and the pay-up line.
+- Empty periods show "No rides here yet. Nothing to bill, for now."
 
 ### 4.7 Worst Junctions
 
-A local leaderboard, not a live city-wide feed.
-
-- Seed it with these Bengaluru junctions and coordinates:
-
-| Junction | Lat | Lng |
-|---|---|---|
-| Silk Board | 12.9172 | 77.6228 |
-| Marathahalli Bridge | 12.9562 | 77.7011 |
-| Hebbal | 13.0358 | 77.5970 |
-| KR Puram | 13.0075 | 77.6959 |
-| Tin Factory | 12.9966 | 77.6693 |
-| Outer Ring Road, Bellandur | 12.9259 | 77.6762 |
-| Sony World Junction | 12.9352 | 77.6245 |
-| Goraguntepalya | 13.0284 | 77.5407 |
-| Dairy Circle | 12.9386 | 77.6015 |
-| Mekhri Circle | 13.0142 | 77.5830 |
-
-- Rank by **stuck minutes recorded on this phone**, plus a small seeded baseline so the board is not empty on first launch.
-- Label clearly: **"On this phone"** and **"Sample ranking until you record rides."**
-- Do not pretend this is live city data.
+- Lists only places recorded on this phone, ranked by stuck minutes.
+- No seeded baseline, no sample minutes, and no "live city data" claim.
+- Each row shows the rank, name, total stuck time, a row of brake lights (one light equals N minutes, with a legend), and the number of rides stuck there.
+- Without rides: "Nobody to blame yet. The places that hold you up will be ranked here." with a Start billing button.
 
 ### 4.8 History
 
-List of saved invoices and rides. Tap to reopen. Swipe or button to delete.
+- Rides, newest first. Each shows its title (the longest named place, plus "+ N more" if relevant), the date and time, minutes stuck, and the amount.
+- Tap a ride to open its receipt.
+- Delete asks for confirmation: "This takes it off your bill and this phone."
+- Without rides: "No rides yet", with a Start billing button.
 
 ### 4.9 Settings
 
-- Edit default fuel price, mileage, working days
-- Clear all data
-- About + disclaimer
+Settings apply to new rides only. Recorded rides keep the price they were recorded at.
+
+- **My bill:** name on the bill; calculate using Both, Salary, or Petrol; salary in lakhs (emptying the field removes it, and the default ₹12 lakh then applies with a note); working days (when salary is billed)
+- **My ride** (when petrol is billed): vehicle (two-wheeler, car, auto/cab); fuel price in ₹ per litre, set by the user. The hint says it is not today's pump price.
+- **Live meter** (Android only):
+  - In other apps: background location on or off, with a button to allow it
+  - Floating bubble: On or Off
+  - Bubble time: Stuck, Ride, or Nothing, shown beside the amount
+- **Privacy:** "Your salary, rides, and named spots stay on this phone. Location is used only during a ride, including while you use another app, and stops when the ride ends."
+- **About:** satirical disclaimer, OpenStreetMap credit
+- **Clear all data**, with confirmation
+
+**Setup** (first run, or from Personalise): calculation method, salary (when billed), vehicle (when petrol is billed). Save stays disabled until a salary is entered when one is required. Skip is available.
 
 ---
 
-## 5. Invoice design
+## 5. Bill design
 
-Look like a printed government-style tax invoice, but obviously satirical.
+The look is a printed government-style tax invoice, obviously satirical. Two formats share the same design:
 
-Header:
+- **Bill (`BillCard`):** header, invoice number, period, billed-to, From, total, time and fuel rows, place lines, comparison note, pay-up line, disclaimer.
+- **Ride receipt:** "Ride receipt" header, "Lost on this ride" total, summary, place lines, ride details.
+
+Header and fields:
 
 ```
-TRAFFIC BILL
+TRAFFIC BILL · ಟ್ರಾಫಿಕ್ ಬಿಲ್
 INVOICE
-No. TB-YYYYMMDD-XXXX
-Date: <today>
+No. TB-YYYYMMDD-XXXX       (date of the latest ride, plus part of its id)
+Period: <first ride> to <latest ride>
+Billed to:  The agencies that run Bengaluru's roads
+From:       <name entered in Settings, default "A tired commuter">
 ```
-
-Parties:
-
-```
-Billed to:    The City of Bengaluru
-From:         <optional name, default "A tired commuter">
-Route:        <Home> → <Office>
-```
-
-Line items:
-
-| Description | Qty | Amount |
-|---|---|---|
-| Time lost to traffic | <hours> hrs / year | ₹ <time value> |
-| Fuel burned in traffic | <litres> L / year | ₹ <fuel cost> |
-| Working days lost | <days> days / year | included in time value |
-
-Total due: **₹ <total>**
-
-Footer lines:
-
-- "<hours> hours = <working days> working days of your life, every year."
-- Comparison line, pick the largest funny unit that fits:
-  - Goa trips, assuming ₹15,000 per trip
-  - filter coffee cups, assuming ₹40
-  - movie tickets, assuming ₹300
-- "Pay up. Or fix the roads."
-- Small print: "Satirical estimate based on the numbers you entered. Not an official bill."
 
 Visual style:
 
-- Off-white paper background
-- Dark ink text
-- Red "DUE" stamp, rotated slightly
-- Monospace or typewriter feel for numbers
-- App name small at the bottom so shares carry the brand
-- 1080 × 1920 export, safe for Instagram Stories
+- Off-white paper with dark ink. Monospace for numbers. Condensed display type for headlines.
+- Red DUE stamp, rotated slightly, shown only when money is owed. The stamp also carries "ಬಾಕಿ" (Kannada for "due").
+- Yellow total band.
+- Traffic scene with brake lights. Lit when stuck or owing, dark otherwise.
+- Kannada signage for junction names.
+- Share images end with "Traffic Bill · What is your commute costing you?" and the satirical disclaimer.
+- Exports: 1080 × 1920 (Story and Invoice), 1080 × 1080 (Square).
 
 ---
 
 ## 6. Calculations
 
-Use these formulas exactly. Round money to the nearest rupee. Round hours to 1 decimal.
+Round money to the nearest rupee. Use Indian digit grouping. Round stuck time to a readable unit (see 6.9).
 
 ### 6.1 Hourly value of time
 
@@ -217,82 +219,100 @@ Use these formulas exactly. Round money to the nearest rupee. Round hours to 1 d
 hourly_rate = annual_ctc / (working_days_per_year * working_hours_per_day)
 ```
 
-Default: `annual_ctc / (250 * 8)`
+Defaults: 250 working days, 8 hours. If no salary is saved, use ₹12,00,000 CTC and show the note.
 
-### 6.2 Delay per one-way trip
-
-```
-delay_minutes_one_way = max(0, typical_one_way_minutes - free_flow_one_way_minutes)
-```
-
-If free-flow time is missing:
-
-```
-free_flow_one_way_minutes = (distance_km / 30) * 60
-```
-
-### 6.3 Annual delay
-
-```
-trips_per_year = commute_days_per_week * 52 * trips_per_day
-annual_delay_hours = (delay_minutes_one_way * trips_per_year) / 60
-```
-
-### 6.4 Time value
-
-```
-time_value_inr = annual_delay_hours * hourly_rate
-```
-
-### 6.5 Fuel burned because of traffic
-
-Idle and crawl burn fuel even when distance does not grow. Use a simple idle model:
+### 6.2 Idle fuel model
 
 ```
 idle_litres_per_hour = 0.6   # two-wheeler
 idle_litres_per_hour = 1.0   # car
 idle_litres_per_hour = 0.8   # auto or cab
-
-fuel_litres = annual_delay_hours * idle_litres_per_hour
-fuel_cost_inr = fuel_litres * fuel_price_per_litre
 ```
 
-### 6.6 Total
+Fuel price is user-set, defaulting to ₹100 per litre. Mileage is not used. Idle time burns fuel even when the distance does not grow, so mileage does not enter the calculation.
+
+### 6.3 Cost of a stuck period
+
+For `S` stuck seconds:
 
 ```
-total_inr = time_value_inr + fuel_cost_inr
+time_value_inr = round(S / 3600 * hourly_rate)
+fuel_litres    = S / 3600 * idle_litres_per_hour
+fuel_cost_inr  = round(fuel_litres * fuel_price)
+
+ride_total_inr = time_value_inr   if basis = salary
+               = fuel_cost_inr    if basis = petrol
+               = both             if basis = both
 ```
 
-### 6.7 Working days lost
+### 6.4 Live meter: stuck or moving
 
-```
-working_days_lost = annual_delay_hours / working_hours_per_day
-```
+A GPS reading is accepted only if its accuracy is 50 m or better. Readings arrive about every 3 seconds.
 
-### 6.8 Live ride meter
+A reading is **stuck** when:
 
-Sample GPS about every 3 seconds.
+- speed is below 10 km/h, or
+- speed is unavailable and the phone has moved less than 15 m since the previous reading.
 
-A sample counts as **stuck** when speed is below **10 km/h**. If speed is missing, treat movement under 15 metres since the previous sample as stuck.
+Stuck time accumulates between accepted readings. A gap of over 60 seconds adds nothing, because nobody knows what the road did during it.
 
-```
-stuck_seconds += seconds_since_previous_sample   # only while stuck
-live_rupees = (stuck_seconds / 3600) * hourly_rate
-```
+Billing is per reading. The screen state is separate. It changes only after three readings in a row disagree with the current state, which is about nine seconds. This stops a crawl near the threshold from flipping the screen.
 
-If the user has not entered a salary yet, use ₹12,00,000 CTC as the default and show "Using ₹12 lakh CTC. Tap to change."
+### 6.5 Pauses
 
-Ride fuel:
+- **Hold to pause** from the ride screen stops GPS. The pause time is not billed.
+- Pausing from the bubble keeps GPS on so the ride can resume from there. Nothing is billed while paused.
+- Five moving readings in a row while paused (about 15 seconds) show "Moving. Resume?" on the bubble. The phone does not resume by itself.
+- Ending a paused ride ends it at the moment it was paused.
 
-```
-ride_fuel_litres = (stuck_seconds / 3600) * idle_litres_per_hour
-```
+### 6.6 Places
 
-Ignore GPS samples with accuracy worse than 50 m.
+Stuck time is grouped by place. A stop is a place with at least 60 seconds of stuck time. Shorter stops are billed together as "Short stops".
 
-### 6.9 Nearest junction
+A place is named in this order:
 
-After a ride, take the GPS point with the longest continuous stuck stretch. If it is within 800 m of a seeded junction, label it with that junction name. Otherwise label it "Unnamed stretch" and store the coordinates.
+1. A spot the user has named, within 300 m.
+2. A known junction within 800 m, from the built-in list or the OpenStreetMap extract.
+3. An area, shown as "Near X", within 1 to 2 km.
+4. Otherwise "Unnamed stretch", with coordinates kept.
+
+Map names are never saved. A name the user chose always replaces them.
+
+### 6.7 Splitting a ride between places
+
+A ride's total is shared between its places in proportion to stuck time. Each place gets whole rupees, and the shares always add up to the ride's total. The rounding uses the largest remainder.
+
+### 6.8 Bills
+
+- A bill adds up the recorded rides in the chosen period, at the price each ride was recorded with.
+- Rides without GPS are excluded.
+- Petrol burned is shown only for rides that billed petrol. "Your time" is the total minus the petrol cost.
+- Rides recorded before the petrol split was stored show the total only, with no split.
+- Working days lost = total stuck hours / working hours per day.
+
+### 6.9 Time and comparison
+
+Time:
+
+- Under a minute: "under a minute"
+- Under an hour: "N min"
+- An hour or more: "H h M min"
+
+Comparison: the largest unit that fits, with a rounded count.
+
+| Unit | Rupees |
+|---|---|
+| Goa trip | 15,000 |
+| Movie ticket | 300 |
+| Filter coffee | 40 |
+
+Under ₹40: "not even a filter coffee".
+
+### 6.10 Periods
+
+- **This week** runs Monday to Sunday, in the user's local time.
+- **This month** runs from the first to the end of the calendar month.
+- A ride belongs to the period in which it ended.
 
 ---
 
@@ -301,43 +321,49 @@ After a ride, take the GPS point with the longest continuous stuck stretch. If i
 ```ts
 type Profile = {
   name?: string;
-  annualCtc: number;
+  annualCtc: number;            // 0 means not set; default ₹12 lakh is used
   vehicle: "two_wheeler" | "car" | "auto_cab";
-  mileageKmPerLitre: number;
-  fuelPrice: number;
-  workingHoursPerDay: number;
-  workingDaysPerYear: number;
+  fuelPrice: number;            // ₹ per litre, user-set
+  workingHoursPerDay: number;   // default 8
+  workingDaysPerYear: number;   // default 250
+  costBasis: "both" | "salary" | "petrol";
+  bubbleOn: boolean;            // Android floating bubble
+  bubbleTime: "stuck" | "ride" | "none";
 };
 
-type Invoice = {
-  id: string;
-  createdAt: string;
-  home: string;
-  office: string;
-  distanceKm: number;
-  typicalOneWayMinutes: number;
-  freeFlowOneWayMinutes: number;
-  commuteDaysPerWeek: number;
-  tripsPerDay: number;
-  annualDelayHours: number;
-  timeValueInr: number;
-  fuelLitres: number;
-  fuelCostInr: number;
-  totalInr: number;
+// One place the ride was stuck.
+type Stop = {
+  name?: string;                // missing until recognised or named
+  lat?: number;
+  lng?: number;
+  at?: string;                  // when it began
+  stuckSeconds: number;
 };
 
 type Ride = {
   id: string;
   startedAt: string;
   endedAt: string;
+  pausedSeconds?: number;
   stuckSeconds: number;
   distanceKm: number;
-  rupeesLost: number;
-  junctionName?: string;
+  rupeesLost: number;           // the price at the time it was recorded
+  fuelLitres: number;
+  fuelRupees?: number;          // missing on rides from before this was stored
+  noGps?: boolean;              // fewer than two readings; never billed
+  costBasis?: "both" | "salary" | "petrol";
+  stops?: Stop[];               // every place, longest first
+  junctionName?: string;        // the longest stop, kept for older rides
   lat?: number;
   lng?: number;
+  slowestAt?: string;
 };
+
+// A place the user named.
+type Place = { name: string; lat: number; lng: number };
 ```
+
+Storage keys: `trafficbill.profile`, `trafficbill.rides`, `trafficbill.places`, `trafficbill.onboardingDone`, `trafficbill.activeRide`. The old `trafficbill.invoices` key is removed on Clear all data for users upgrading from the calculator version.
 
 Nothing leaves the phone except the image the user chooses to share.
 
@@ -345,22 +371,33 @@ Nothing leaves the phone except the image the user chooses to share.
 
 ## 8. Permissions and privacy
 
-- Location only while using the app, and only during a live ride.
-- No contacts, no microphone, no account.
-- No analytics in v1.
-- Privacy line in Settings: "Your route, salary, and rides stay on this phone."
+- **Foreground location:** used only during a ride.
+- **Background location:** optional. Allows the meter to run while the user is in Maps or another app. Android shows a notification, "Traffic Bill ride is on", while it runs. Tracking stops when the ride ends.
+- **Display over other apps (Android):** only if the bubble is turned on.
+- **No** contacts, microphone, account, or analytics.
+- Share images and captions are private by default. See 4.5.
+- Place names come from the bundled OpenStreetMap extract, so nothing is sent to a map service.
 
 ---
 
 ## 9. Copy
 
-Use Indian English. Keep it cheeky, not abusive.
+Indian English. Cheeky, never abusive.
 
-- Generate invoice button: "Bill the city"
-- Share text: "Bengaluru traffic billed me ₹{total} this year. Here's the invoice."
-- Live ride start: "Start billing"
-- Stuck state: "Stuck. The meter is running."
-- Moving state: "Moving. Meter paused."
+- Start: "Start billing" (button). "Setting off?" (bar prompt).
+- Waiting: "Finding GPS". "The meter starts with the first fix."
+- Stuck: "Stuck. The meter is running."
+- Moving: "Moving. Nothing to bill."
+- No GPS: "No GPS". "Nothing is billed until it is back."
+- Paused: "Paused. Tap to resume."
+- End: "Hold to end ride".
+- Pay-up line: "Pay up. Or fix the roads."
+- Clear road: "Bengaluru behaved today."
+- Share caption, bill: "Bengaluru traffic has cost me ₹{total} {so far | this week | this month}. That is {comparison}. Pay up. Or fix the roads. Satirical estimate. Not a real government bill."
+- Share caption, ride: "One ride in Bengaluru traffic cost me ₹{amount}. That is {comparison}. Pay up. Or fix the roads. Satirical estimate. Not a real government bill."
+- Share caption, details on: adds "That's {time} stuck over {N} rides."
+- Empty history: "Your rides will show up here. Nothing leaves this phone."
+- Disclaimer: "Satirical estimate. Not a real government bill."
 
 ---
 
@@ -368,10 +405,11 @@ Use Indian English. Keep it cheeky, not abusive.
 
 - Sending email to government offices
 - Login, payments, ads
-- Real city-wide live leaderboard
-- Background tracking with the screen locked
-- iOS App Store submission polish
+- Calculators, estimates, and yearly projections. Bills use recorded rides only.
+- Any city-wide or sample leaderboard. Worst Junctions uses recorded rides only.
+- Background tracking with the screen locked on iOS. The iOS build is not polished.
 - Automatic salary import
+- Streaks, badges, or rankings for getting stuck
 
 ---
 
@@ -379,27 +417,27 @@ Use Indian English. Keep it cheeky, not abusive.
 
 The build is done when all of these work on an Android emulator or device:
 
-1. A user can generate an invoice from home, office, times, salary, and vehicle without creating an account.
-2. The invoice shows annual hours lost, fuel burned, rupee time value, fuel cost, total, and one comparison line.
-3. Changing salary changes the rupee total in the expected direction.
-4. If traffic time is less than or equal to free-flow time, delay is 0 and the invoice says "No traffic delay on this route."
-5. The invoice can be shared as a 1080×1920 image.
-6. A live ride updates the rupee meter while speed is under 10 km/h and pauses it while moving.
-7. Ending a ride shows stuck minutes and rupees lost, and can be saved to history.
-8. Worst Junctions shows the seeded list and updates from rides recorded on the phone, with the "on this phone" label.
-9. Denying location permission does not break invoice generation. It only blocks live rides, with a clear message.
-10. The disclaimer that this is satirical and not an official bill appears on the invoice and in Settings.
-11. Killing and reopening the app keeps saved invoices and rides.
+1. A fresh install goes from onboarding to the meter with no account. Home shows "Ready to bill Bengaluru?".
+2. With foreground location already allowed, starting a ride takes one tap.
+3. Denying location shows a clear message. Bills and history still work.
+4. The meter adds money only while stuck, at the rate from the salary and vehicle settings. Hold to pause stops the meter. Ending a paused ride ends it at pause time.
+5. A GPS gap longer than 60 seconds adds nothing, and the screen shows "No GPS".
+6. A single reading near 10 km/h does not change the screen state.
+7. After a ride ends, the receipt appears first: amount, time, places, and comparison. Naming comes after.
+8. A ride with fewer than two GPS readings is saved as "Ride without GPS". It is excluded from bills and cannot be shared.
+9. Bill totals equal the sum of their rides. Week, month, and all-rides views are correct. The time and petrol split appears where recorded.
+10. Worst Junctions lists only places from recorded rides. With no rides, it shows the empty state.
+11. Shares default to amount only. Neither the image nor the caption includes stuck time, fuel, or personal place names until the user chooses "Time and places".
+12. Story (1080 × 1920), Square (1080 × 1080), and Invoice (1080 × 1920) exports work.
+13. The satirical disclaimer appears on bills, receipts, share images, and in Settings.
+14. Clearing the salary in Settings falls back to ₹12 lakh and says so.
+15. Killing and reopening the app keeps rides, places, settings, and an active ride.
+16. Settings changes apply to new rides only. Recorded rides keep their price.
 
 ---
 
-## 12. Build order
+## 12. Delivery order
 
-1. Expo app shell, navigation, local storage
-2. Invoice input + calculation functions + unit tests for the formulas
-3. Invoice card UI + image share
-4. Live ride GPS meter
-5. Ride summary, history, local junction board
-6. Onboarding, settings, disclaimer, empty states
-
-Ship Android debug build first. Do not add a backend.
+1. **Done:** app shell, local storage, live meter with GPS and background tracking, ride receipts and naming, bills by period, share sheet with privacy default, Worst Junctions, Android floating bubble.
+2. **Next:** field test one real ride on an Android device with Maps open. Check the bubble, background location, GPS drop-outs, and pause and resume from the bubble. A browser cannot test these.
+3. Ship an Android debug build first. Do not add a backend.

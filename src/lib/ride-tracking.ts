@@ -17,8 +17,8 @@ const LOCATION_UPDATES: Location.LocationTaskOptions = {
   pausesUpdatesAutomatically: false,
   showsBackgroundLocationIndicator: true,
   foregroundService: {
-    notificationTitle: 'Traffic Bill meter is running',
-    notificationBody: 'You can use Maps. Stuck time is still being billed.',
+    notificationTitle: 'Traffic Bill ride is on',
+    notificationBody: 'You can use Maps. Stuck time is billed unless you pause.',
     notificationColor: '#B42318',
     killServiceOnDestroy: true,
   },
@@ -64,6 +64,7 @@ export async function stopRideTracking(): Promise<void> {
   } catch {
     // The ride can still end if the OS already stopped updates.
   }
+  await setRideSessionBackgroundTracking(false);
 }
 
 export async function watchForegroundRide(

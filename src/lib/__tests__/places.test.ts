@@ -5,7 +5,7 @@ import type { Place, Ride } from '@/lib/types';
 // 0.009 degrees of latitude is about 1 km.
 const KM = 0.009;
 const IBBLUR = { lat: 12.9215, lng: 77.6655 };
-const FAR = { lat: 12.8, lng: 77.5 };
+const FAR = { lat: 12.5, lng: 77.5 };
 
 function ride(id: string, overrides: Partial<Ride> = {}): Ride {
   return {
@@ -109,10 +109,13 @@ describe('suggestNames', () => {
 });
 
 describe('named spots across the app', () => {
-  it('ranks them by recorded minutes with no sample minutes', () => {
+  it('ranks only what was recorded', () => {
     const rides = [ride('a', { junctionName: 'Kengeri', stuckSeconds: 3000 }), ride('b', { junctionName: 'Hebbal' })];
-    const kengeri = rankJunctions(rides).find((item) => item.name === 'Kengeri');
-    expect(kengeri).toMatchObject({ recordedMinutes: 50, stuckMinutes: 50 });
+    expect(rankJunctions(rides)).toEqual([
+      { name: 'Kengeri', stuckMinutes: 50, rides: 1 },
+      { name: 'Hebbal', stuckMinutes: 10, rides: 1 },
+    ]);
+    expect(rankJunctions([])).toEqual([]);
     expect(worstRecordedJunction(rides)).toBe('Kengeri');
   });
 

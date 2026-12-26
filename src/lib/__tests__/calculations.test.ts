@@ -26,9 +26,11 @@ describe('cost formulas', () => {
   });
 
   it('picks the largest comparison unit that fits', () => {
-    expect(comparisonLine(21000)).toContain('Goa trips');
-    expect(comparisonLine(900)).toContain('movie tickets');
-    expect(comparisonLine(80)).toContain('filter coffee cups');
+    expect(comparisonLine(45_000)).toBe('about 3 Goa trips');
+    expect(comparisonLine(900)).toBe('about 3 movie tickets');
+    expect(comparisonLine(284)).toBe('about 7 filter coffees');
+    expect(comparisonLine(45)).toBe('about 1 filter coffee');
+    expect(comparisonLine(12)).toBe('not even a filter coffee');
   });
 
   it('computes live ride rupees from stuck seconds', () => {
@@ -69,9 +71,7 @@ describe('ride meter and junctions', () => {
     );
     const second = applySampleToSession(first, sample({ timestamp: 4_000, speedMps: 1 }));
     expect(second.stuckSeconds).toBe(3);
-    expect(elapsedSeconds('2026-12-23T09:00:00.000Z', Date.parse('2026-12-23T09:00:12.000Z'))).toBe(
-      12,
-    );
+    expect(elapsedSeconds(second, Date.parse('2026-12-23T09:00:12.000Z'))).toBe(12);
   });
 });
 
@@ -94,12 +94,12 @@ describe('profile ride cost', () => {
     const profile = {
       annualCtc: 0,
       vehicle: 'two_wheeler',
-      mileageKmPerLitre: 40,
       fuelPrice: 100,
       workingHoursPerDay: 8,
       workingDaysPerYear: 250,
       costBasis: 'both',
-      ridesPerWeek: 10,
+      bubbleOn: true,
+      bubbleTime: 'stuck',
     } as const;
     expect(profileRideCost(profile, 3600)).toBe(660);
     expect(profileRideCost({ ...profile, annualCtc: 2_400_000 }, 3600)).toBe(1260);

@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { VehiclePicker } from '@/components/vehicle-picker';
-import { Copy, VEHICLE_DEFAULTS } from '@/constants/copy';
+import { Copy } from '@/constants/copy';
 import { useApp } from '@/context/app-context';
 import { hourlyRate, includesPetrol, includesSalary, normalizeCostBasis } from '@/lib/calculations';
 import { ctcInputFromRupees, formatInr, rupeesFromCtcInput } from '@/lib/format';
@@ -31,8 +31,6 @@ export default function SetupScreen() {
       ...profile,
       annualCtc: annualCtc || profile.annualCtc,
       vehicle,
-      mileageKmPerLitre:
-        vehicle === profile.vehicle ? profile.mileageKmPerLitre : VEHICLE_DEFAULTS[vehicle].mileage,
       costBasis,
     });
     goHome();
@@ -60,7 +58,7 @@ export default function SetupScreen() {
             hint={
               annualCtc
                 ? `₹${formatInr(annualCtc)} a year is ₹${formatInr(hourlyRate(annualCtc, profile.workingDaysPerYear, profile.workingHoursPerDay))} an hour.`
-                : 'In lakhs. It stays on this phone.'
+                : `In lakhs. It stays on this phone. ${Copy.defaultCtcNote}`
             }
           />
         ) : null}

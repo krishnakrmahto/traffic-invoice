@@ -11,13 +11,37 @@ import { Fonts, MinTouchTarget, Radius, Road, Spacing } from '@/constants/theme'
 import { useApp } from '@/context/app-context';
 import { useContentWidth, useShortScreen } from '@/hooks/use-content-width';
 import { useTheme } from '@/hooks/use-theme';
-import { billFromRides, yearlyPace } from '@/lib/bill';
+import { billFromRides } from '@/lib/bill';
 import { includesSalary, normalizeCostBasis } from '@/lib/calculations';
 import { formatInr, formatRides, formatStuck } from '@/lib/format';
 import { junctionSign, worstRecordedJunction } from '@/lib/junctions';
+import { ridesIn, totalIn, type Period } from '@/lib/periods';
 import { rideTitle } from '@/lib/stops';
 
 const SCENE_PADDING = 40;
+
+/** What this week or month cost, next to the one before. Opens that bill. */
+function PeriodTile({ period, label, before }: { period: Exclude<Period, 'all'>; label: string; before: string }) {
+  const { rides } = useApp();
+  const theme = useTheme();
+  const hadBefore = ridesIn(rides, period, 1).length > 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push({ pathname: '/bill', params: { period } })}
+      style={({ pressed }) => [styles.tile, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.6 : 1 }]}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      <ThemedText type="amount">₹{formatInr(totalIn(rides, period))}</ThemedText>
+      {hadBefore ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {before} ₹{formatInr(totalIn(rides, period, 1))}
+        </ThemedText>
+      ) : null}
+    </Pressable>
+  );
+}
 
 export default function HomeScreen() {
   const { profile, rides } = useApp();
@@ -57,17 +81,18 @@ export default function HomeScreen() {
                   ? `${formatStuck(bill.stuckSeconds)} stuck over ${formatRides(bill.rides)}`
                   : Copy.nothingLost}
               </Text>
-              {bill.comparison ? (
-                <Text style={styles.pace}>
-                  At {formatRides(profile.ridesPerWeek)} a week, about ₹
-                  {formatInr(yearlyPace(bill, profile.ridesPerWeek))} a year
-                </Text>
-              ) : null}
+              <Text style={styles.view}>{Copy.viewInvoice}</Text>
             </JamScene>
           </Pressable>
 
+          <View style={styles.tiles}>
+            <PeriodTile period="week" label="This week" before="Last week" />
+            <PeriodTile period="month" label="This month" before="Last month" />
+          </View>
+
           <Button
             label={Copy.shareCardTitle}
+            variant="secondary"
             onPress={() => router.push({ pathname: '/bill', params: { share: '1' } })}
           />
 
@@ -92,7 +117,12 @@ export default function HomeScreen() {
       )}
 
       {needsSalary ? (
-        <Button label={Copy.setSalary} variant="secondary" onPress={() => router.push('/setup')} />
+        <View style={styles.personalise}>
+          <Button label={Copy.personalise} variant="secondary" onPress={() => router.push('/setup')} />
+          <ThemedText type="small" themeColor="textSecondary" style={styles.disclaimer}>
+            {Copy.defaultCtcNote}
+          </ThemedText>
+        </View>
       ) : null}
 
       <ThemedText type="small" themeColor="textSecondary" style={styles.disclaimer}>
@@ -142,11 +172,24 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 26,
   },
-  pace: {
-    color: Road.onAsphalt,
+  view: {
+    color: Road.yellow,
     fontFamily: Fonts.condensed,
-    fontSize: 17,
-    lineHeight: 23,
+    fontSize: 18,
+    lineHeight: 26,
+    textDecorationLine: 'underline',
+  },
+  tiles: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  tile: {
+    flex: 1,
+    borderRadius: Radius.md,
+    padding: Spacing.three,
+  },
+  personalise: {
+    gap: Spacing.two,
   },
   last: {
     flexDirection: 'row',

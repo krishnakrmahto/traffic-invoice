@@ -29,7 +29,7 @@ export function Field({ label, hint, unit, inline = false, style, onFocus, onBlu
             inline && styles.inlineBox,
             {
               backgroundColor: theme.backgroundElement,
-              borderColor: focused ? theme.text : theme.rule,
+              borderColor: focused ? theme.text : theme.field,
             },
           ]}>
           <TextInput
